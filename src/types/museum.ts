@@ -1,0 +1,666 @@
+export type RoomId = 'rotunda' | 'east_salon' | 'west_vault' | 'courtyard';
+
+export type ExhibitKind = 'painting' | 'artifact_open' | 'artifact_glass';
+
+export type ArtifactVariant =
+  | 'guadalajara_cathedral'
+  | 'orchid_mantis'
+  | 'strawberry_figurine'
+  | 'mobius'
+  | 'chalk_heart_stone'
+  | 'butterfly_specimen'
+  | 'portrait_plaque'
+  | 'stele'
+  | 'sundial_spire'
+  | 'bagel_lump'
+  | 'frog_seats'
+  | 'demie_poupee'
+  | 'chessboard';
+
+export type LightingPreset = 'twilight' | 'candlelit' | 'overcast';
+
+export type NavigationMode = 'orbit' | 'walk';
+
+export interface RoomDefinition {
+  id: RoomId;
+  code: string;
+  name: string;
+  subtitle: string;
+  environment: 'Indoor' | 'Outdoor';
+  cameraPosition: [number, number, number];
+  cameraTarget: [number, number, number];
+  walkSpawn: [number, number, number];
+  walkLookAt: [number, number, number];
+}
+
+export interface ExhibitItem {
+  id: string;
+  roomId: RoomId;
+  kind: ExhibitKind;
+  accessionNumber: string;
+  title: string;
+  artistOrOrigin: string;
+  year: string;
+  medium: string;
+  dimensions: string;
+  description: string;
+  isPlaceholder: boolean;
+  position: [number, number, number];
+  rotationY: number;
+  // Wall artwork properties
+  artworkSize?: [number, number];
+  frameStyle?: 'walnut' | 'bronze' | 'ebony' | 'stone';
+  placeholderMotif?: number;
+  customImageUrl?: string;
+  // 3D artifact properties
+  artifactVariant?: ArtifactVariant;
+  vitrineSize?: [number, number, number];
+  plinthSize?: [number, number, number];
+  plinthHeight?: number;
+  referenceImageUrl?: string;
+  referenceImageRightUrl?: string;
+  // Camera framing when inspecting this exhibit
+  inspectOffset: [number, number, number];
+  inspectLookOffset: [number, number, number];
+}
+
+export const ROOMS: RoomDefinition[] = [
+  {
+    id: 'rotunda',
+    code: 'Gallery I',
+    name: 'Gothic Rotunda',
+    subtitle: 'Weathered limestone arches, celestial instruments & reliquaries',
+    environment: 'Indoor',
+    cameraPosition: [0, 3.1, -3.2],
+    cameraTarget: [0, 1.8, 6.84],
+    walkSpawn: [0, 1.7, -2.4],
+    walkLookAt: [0, 1.7, 6.84],
+  },
+  {
+    id: 'east_salon',
+    code: 'Gallery II',
+    name: 'Crimson Salon',
+    subtitle: 'Chiaroscuro canvases, smoked oak & crystalline curiosities',
+    environment: 'Indoor',
+    cameraPosition: [9.4, 2.7, 4.5],
+    cameraTarget: [15.5, 1.9, -0.5],
+    walkSpawn: [9.2, 1.7, 0],
+    walkLookAt: [14, 1.7, 0],
+  },
+  {
+    id: 'west_vault',
+    code: 'Gallery III',
+    name: 'Obsidian Vault',
+    subtitle: 'Glass-encased relics, porcelain & carved basalt monoliths',
+    environment: 'Indoor',
+    cameraPosition: [-9.4, 2.7, 4.5],
+    cameraTarget: [-15.5, 1.8, -0.4],
+    walkSpawn: [-9.2, 1.7, 0],
+    walkLookAt: [-14, 1.7, 0],
+  },
+  {
+    id: 'courtyard',
+    code: 'Space IV',
+    name: 'Nocturne Cloister',
+    subtitle: 'Gothic rose garden, weeping willows, reflecting pool & conservatory',
+    environment: 'Outdoor',
+    cameraPosition: [0, 4.4, -7.8],
+    cameraTarget: [0, 1.35, -17.5],
+    walkSpawn: [0, 1.7, -8.5],
+    walkLookAt: [0, 1.7, -16.5],
+  },
+];
+
+export const INITIAL_EXHIBITS: ExhibitItem[] = [
+  // ================= ROOM 1: GRAND ROTUNDA =================
+  {
+    id: 'art-astrolabe',
+    roomId: 'rotunda',
+    kind: 'artifact_open',
+    accessionNumber: 'VP-101',
+    title: 'Cathedral of the Assumption of Our Lady',
+    artistOrOrigin: 'Guadalajara, Jalisco, Mexico · Rotunda Centerpiece',
+    year: '1561–1618 (Spires 1854)',
+    medium: 'Illuminated cantera sandstone architectural scale model, gilt-bronze finials & stone base',
+    dimensions: '104 × 92 × 103 cm',
+    description:
+      'Architectural scale model of the Cathedral of the Assumption of Our Lady in Guadalajara, Jalisco, capturing its Renaissance portals, semicircular arched pediment, ribbed crossing dome, and twin golden-lit Neo-Gothic pyramidal spires against the night sky.',
+    isPlaceholder: false,
+    position: [0, 0, 0],
+    rotationY: 0.42,
+    artifactVariant: 'guadalajara_cathedral',
+    plinthSize: [1.2, 0.95, 1.08],
+    plinthHeight: 0.95,
+    referenceImageUrl: '/assets/images/IMG_0058_4490604d.JPG',
+    inspectOffset: [1.85, 2.05, 2.2],
+    inspectLookOffset: [0, 1.48, 0],
+  },
+  {
+    id: 'glass-amphora',
+    roomId: 'rotunda',
+    kind: 'artifact_glass',
+    accessionNumber: 'VP-102',
+    title: 'Pink Orchid Mantis in Bloom',
+    artistOrOrigin: 'Botanical Sculpture · Glass Vitrine',
+    year: 'Contemporary Installation',
+    medium: 'Sculpted pearlescent resin, veined Phalaenopsis orchid blossoms, optical glass case',
+    dimensions: '108 × 88 × 86 cm',
+    description:
+      'A sculpted pink orchid mantis (Hymenopus coronatus) poised with raised spiny raptorial forelegs inside a luminous bower of giant pink orchids in an airtight glass vitrine.',
+    isPlaceholder: false,
+    position: [-4.0, 0, 3.6],
+    rotationY: 2.28,
+    artifactVariant: 'orchid_mantis',
+    plinthHeight: 1.0,
+    vitrineSize: [1.16, 1.32, 1.16],
+    referenceImageUrl: '/assets/images/Bazaart_B0A47770-F938-46E1-B90A-AAB41BDFA87E_0356a9f9.JPEG',
+    inspectOffset: [1.85, 1.92, -1.85],
+    inspectLookOffset: [0, 1.56, 0],
+  },
+  {
+    id: 'glass-orrery',
+    roomId: 'rotunda',
+    kind: 'artifact_glass',
+    accessionNumber: 'VP-103',
+    title: 'Rivercrest Strawberry Figurine',
+    artistOrOrigin: 'Orchard Mascot Sculpture · Glass Vitrine',
+    year: 'Contemporary Collectible',
+    medium: 'Polychrome sculpted plush-finish resin, painted felt & ceramic glaze inside glass vitrine',
+    dimensions: '62 × 48 × 42 cm',
+    description:
+      'A cheerful scarlet strawberry figurine topped with a tall green stem hat and white shoulder blossoms, featuring yellow teardrop seeds, wide green-irised eyes, a bright smile, and dual green peace-sign hands.',
+    isPlaceholder: false,
+    position: [4.0, 0, 3.6],
+    rotationY: -2.36,
+    artifactVariant: 'strawberry_figurine',
+    plinthHeight: 1.0,
+    vitrineSize: [0.95, 1.05, 0.95],
+    referenceImageUrl: '/assets/images/IMG_2665_4e4c4879.JPG',
+    inspectOffset: [-1.65, 1.72, -1.65],
+    inspectLookOffset: [0, 1.48, 0],
+  },
+  {
+    id: 'paint-rotunda-s',
+    roomId: 'rotunda',
+    kind: 'painting',
+    accessionNumber: 'VP-104',
+    title: 'Golden Hour Courtyard Portrait',
+    artistOrOrigin: 'Archival Photograph · South Rotunda Wall',
+    year: 'Contemporary Photograph',
+    medium: 'Chromogenic archival print on cotton rag in bronze gallery frame',
+    dimensions: '210 × 280 cm',
+    description:
+      'Sunlit late-afternoon portrait beneath tall oaks, with both subjects framing their faces in their palms as warm golden light filters through the trees.',
+    isPlaceholder: false,
+    position: [0, 2.65, 6.84],
+    rotationY: Math.PI,
+    artworkSize: [2.8, 2.1],
+    frameStyle: 'bronze',
+    placeholderMotif: 0,
+    customImageUrl: '/assets/rotunda/paint-rotunda-s.jpg',
+    inspectOffset: [0, 2.55, -3.5],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+  {
+    id: 'paint-rotunda-sw',
+    roomId: 'rotunda',
+    kind: 'painting',
+    accessionNumber: 'VP-105',
+    title: 'Atelier Mirror Self-Portrait',
+    artistOrOrigin: 'Archival Photograph · South-West Rotunda Wall',
+    year: 'Contemporary Photograph',
+    medium: 'Chromogenic print of wood-framed mirror portrait in walnut frame',
+    dimensions: '208 × 156 cm',
+    description:
+      'Candid mirror self-portrait framed inside a warm wood-bordered glass reflection along the corridor.',
+    isPlaceholder: false,
+    position: [-4.2, 2.6, 6.84],
+    rotationY: Math.PI,
+    artworkSize: [1.56, 2.08],
+    frameStyle: 'walnut',
+    placeholderMotif: 1,
+    customImageUrl: '/assets/rotunda/paint-rotunda-sw.jpg',
+    inspectOffset: [0, 2.5, -3.0],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+  {
+    id: 'paint-rotunda-se',
+    roomId: 'rotunda',
+    kind: 'painting',
+    accessionNumber: 'VP-106',
+    title: 'Rivercrest Orchard Trio',
+    artistOrOrigin: 'Archival Photograph · South-East Rotunda Wall',
+    year: 'Contemporary Photograph',
+    medium: 'Chromogenic archival print in walnut gallery frame',
+    dimensions: '208 × 156 cm',
+    description:
+      'Pavilion portrait posing beside the Rivercrest Orchard Strawberry mascot with peace signs beneath the timber rafters and bakery sign.',
+    isPlaceholder: false,
+    position: [4.2, 2.6, 6.84],
+    rotationY: Math.PI,
+    artworkSize: [1.56, 2.08],
+    frameStyle: 'walnut',
+    placeholderMotif: 2,
+    customImageUrl: '/assets/rotunda/paint-rotunda-se.jpg',
+    inspectOffset: [0, 2.5, -3.0],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+
+  // ================= ROOM 2: EAST CHROMATIC SALON =================
+  {
+    id: 'art-mobius',
+    roomId: 'east_salon',
+    kind: 'artifact_open',
+    accessionNumber: 'VP-201',
+    title: 'Continuous Ribbon in Bronze',
+    artistOrOrigin: 'Placeholder Sculpture · East Salon',
+    year: '2021 (Placeholder)',
+    medium: 'Cast patinated bronze, brushed copper spine, basalt plinth',
+    dimensions: '145 × 82 × 82 cm',
+    description:
+      'Sweeping topological ribbon sculpture anchoring the East Chromatic Salon.',
+    isPlaceholder: true,
+    position: [14.0, 0, 0],
+    rotationY: 0.25,
+    artifactVariant: 'mobius',
+    plinthHeight: 0.95,
+    inspectOffset: [-2.4, 2.1, 2.4],
+    inspectLookOffset: [0, 1.65, 0],
+  },
+  {
+    id: 'glass-geode',
+    roomId: 'east_salon',
+    kind: 'artifact_glass',
+    accessionNumber: 'VP-202',
+    title: 'Chalk Heart Basalt Basin ("J + E")',
+    artistOrOrigin: 'Inscribed Stone Reliquary · Crimson Salon Vitrine',
+    year: 'Contemporary Relic',
+    medium: 'Carved weathered slate stone basin, pastel pink chalk inscription, obsidian & brass cradle',
+    dimensions: '68 × 52 × 26 cm',
+    description:
+      'A weathered dark slate stone fragment bearing natural mineral fissures above a hand-carved oval basin, housing a pastel pink chalk heart encircling the initials "J + E" inside an optical glass vitrine.',
+    isPlaceholder: false,
+    position: [18.2, 0, 0],
+    rotationY: -Math.PI / 2,
+    artifactVariant: 'chalk_heart_stone',
+    plinthHeight: 1.0,
+    vitrineSize: [0.95, 1.15, 0.95],
+    referenceImageUrl: '/assets/images/IMG_2787_b5e65e40.jpeg',
+    inspectOffset: [-1.65, 1.75, 0.72],
+    inspectLookOffset: [0, 1.44, 0],
+  },
+  {
+    id: 'glass-demie-poupee',
+    roomId: 'east_salon',
+    kind: 'artifact_open',
+    accessionNumber: 'VP-207',
+    title: 'La Demie-Poupée',
+    artistOrOrigin: 'Hans Bellmer · Rachel and Jean-Pierre Lehmann Collection',
+    year: 'c. 1971',
+    medium: 'Painted wood and fabric on matte basalt plinth',
+    dimensions: '78 × 54 × 104 cm',
+    description:
+      'Articulated half-figure sculpture crafted in painted wood, plaid fabric ribbons, white ribbed sock, and black patent Mary Jane shoe by Hans Bellmer. Part of the Rachel and Jean-Pierre Lehmann Collection.',
+    isPlaceholder: false,
+    position: [10.4, 0, -3.6],
+    rotationY: 0.48,
+    artifactVariant: 'demie_poupee',
+    plinthHeight: 0.72,
+    plinthSize: [1.15, 0.72, 1.45],
+    inspectOffset: [1.45, 1.6, 1.55],
+    inspectLookOffset: [0, 1.05, 0],
+  },
+  {
+    id: 'paint-east-n',
+    roomId: 'east_salon',
+    kind: 'painting',
+    accessionNumber: 'VP-203',
+    title: 'Subterranean Cavern Portrait',
+    artistOrOrigin: 'Archival Photograph · East Salon North',
+    year: 'Contemporary Photograph',
+    medium: 'Chromogenic wide-format print in ebony gallery frame',
+    dimensions: '198 × 352 cm',
+    description:
+      'Wide-format flash portrait beneath illuminated amber stalactites and limestone drapery inside an underground cavern.',
+    isPlaceholder: false,
+    position: [14.0, 2.6, -6.84],
+    rotationY: 0,
+    artworkSize: [3.52, 1.98],
+    frameStyle: 'ebony',
+    placeholderMotif: 3,
+    customImageUrl: '/assets/crimson/paint-east-n.jpg',
+    inspectOffset: [0, 2.5, 3.8],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+  {
+    id: 'paint-east-s',
+    roomId: 'east_salon',
+    kind: 'painting',
+    accessionNumber: 'VP-204',
+    title: 'Ink & Watercolor Character Study',
+    artistOrOrigin: 'Illustration on Paper · East Salon South',
+    year: 'Contemporary Drawing',
+    medium: 'Ink, fineliner, and watercolor wash in bronze gallery frame',
+    dimensions: '230 × 174 cm',
+    description:
+      'Hand-drawn ink and watercolor portrait in a charcoal zip hoodie, light denim, and raised sunglasses resting in locs.',
+    isPlaceholder: false,
+    position: [14.0, 2.6, 6.84],
+    rotationY: Math.PI,
+    artworkSize: [1.74, 2.3],
+    frameStyle: 'bronze',
+    placeholderMotif: 4,
+    customImageUrl: '/assets/crimson/paint-east-s.jpg',
+    inspectOffset: [0, 2.5, -3.2],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+  {
+    id: 'paint-east-ne',
+    roomId: 'east_salon',
+    kind: 'painting',
+    accessionNumber: 'VP-205',
+    title: 'RetroGraphy Four-Frame Strip',
+    artistOrOrigin: 'RetroGraphy Photobooth · East Wall North',
+    year: 'Contemporary Archival Print',
+    medium: 'Four-panel silver-toned photobooth sheet in ebony frame',
+    dimensions: '220 × 148 cm',
+    description:
+      'Four-frame RetroGraphy studio strip capturing candid, affectionate, and playful poses against a dark pleated curtain.',
+    isPlaceholder: false,
+    position: [20.84, 2.55, -3.4],
+    rotationY: -Math.PI / 2,
+    artworkSize: [1.48, 2.2],
+    frameStyle: 'ebony',
+    placeholderMotif: 5,
+    customImageUrl: '/assets/crimson/paint-east-ne.jpg',
+    inspectOffset: [-3.1, 2.5, 0],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+  {
+    id: 'paint-east-se',
+    roomId: 'east_salon',
+    kind: 'painting',
+    accessionNumber: 'VP-206',
+    title: 'Rooftop Polaroid at Dusk',
+    artistOrOrigin: 'Instant Film Print · East Wall South',
+    year: 'Contemporary Instant Print',
+    medium: 'Instant color film photograph in walnut gallery frame',
+    dimensions: '220 × 138 cm',
+    description:
+      'Instant Polaroid print of an embrace on a whitewashed rooftop terrace beneath twilight clouds, with a distant stone spire and palm fronds on the horizon.',
+    isPlaceholder: false,
+    position: [20.84, 2.55, 3.4],
+    rotationY: -Math.PI / 2,
+    artworkSize: [1.38, 2.2],
+    frameStyle: 'walnut',
+    placeholderMotif: 6,
+    customImageUrl: '/assets/crimson/paint-east-se.jpg',
+    inspectOffset: [-3.1, 2.5, 0],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+
+  // ================= ROOM 3: WEST ARTIFACT VAULT =================
+  {
+    id: 'glass-bust',
+    roomId: 'west_vault',
+    kind: 'artifact_glass',
+    accessionNumber: 'VP-301',
+    title: "Photobooth Portrait Plaque",
+    artistOrOrigin: "JR's Printing Press · Center Table Vitrine",
+    year: 'Contemporary Archival Print',
+    medium: 'Silver-gelatin photobooth print mounted on beveled bronze & obsidian tabletop plaque inside glass vitrine',
+    dimensions: '84 × 58 × 28 cm',
+    description:
+      "Black-and-white photobooth portrait printed by JR's Printing Press, mounted on a tilted bronze-trimmed tabletop plaque with brass corner studs inside the central West Vault vitrine.",
+    isPlaceholder: false,
+    position: [-14.0, 0, 0],
+    rotationY: 1.15,
+    artifactVariant: 'portrait_plaque',
+    plinthHeight: 0.95,
+    vitrineSize: [1.3, 1.15, 1.05],
+    referenceImageUrl: '/assets/images/IMG_1340_1a1d9369.JPG',
+    inspectOffset: [2.15, 1.72, 1.05],
+    inspectLookOffset: [0, 1.48, 0],
+  },
+  {
+    id: 'glass-porcelain',
+    roomId: 'west_vault',
+    kind: 'artifact_glass',
+    accessionNumber: 'VP-302',
+    title: 'Conservatory Butterfly & Nectar Vial',
+    artistOrOrigin: 'Tropical Butterfly Conservatory · Glass Vitrine',
+    year: 'Living Specimen Study',
+    medium: 'Polychrome butterfly specimen perched on crimson feeder blossom & golden nectar tube inside glass vitrine',
+    dimensions: '78 × 46 × 42 cm',
+    description:
+      'A dark chocolate-and-ivory banded butterfly resting atop a ruffled crimson feeder blossom and golden sugar-nectar conservatory tube, preserved in a pedestal vitrine on an obsidian and brass cradle.',
+    isPlaceholder: false,
+    position: [-18.0, 0, -3.6],
+    rotationY: 0.78,
+    artifactVariant: 'butterfly_specimen',
+    plinthHeight: 1.0,
+    vitrineSize: [0.9, 1.2, 0.9],
+    referenceImageUrl: '/assets/images/IMG_4019_ac1d93a5.JPEG',
+    referenceImageRightUrl: '/assets/images/IMG_6674_b1f78a08.jpeg',
+    inspectOffset: [1.38, 1.98, 1.38],
+    inspectLookOffset: [0, 1.52, 0],
+  },
+  {
+    id: 'art-stele',
+    roomId: 'west_vault',
+    kind: 'artifact_open',
+    accessionNumber: 'VP-303',
+    title: 'Inscribed Basalt Stele',
+    artistOrOrigin: 'Placeholder Monolith · West Vault',
+    year: 'c. 900 BCE (Placeholder)',
+    medium: 'Carved volcanic basalt on bronze cradle mount',
+    dimensions: '155 × 82 × 28 cm',
+    description:
+      'Open-air carved stone relief mounted on a custom architectural bronze saddle.',
+    isPlaceholder: true,
+    position: [-18.0, 0, 3.6],
+    rotationY: Math.PI / 4,
+    artifactVariant: 'stele',
+    plinthHeight: 0.65,
+    inspectOffset: [1.9, 1.9, -1.9],
+    inspectLookOffset: [0, 1.4, 0],
+  },
+  {
+    id: 'paint-west-n',
+    roomId: 'west_vault',
+    kind: 'painting',
+    accessionNumber: 'VP-304',
+    title: 'Colonnade of Painted Pillars',
+    artistOrOrigin: '35mm Film Photograph · West Vault North',
+    year: 'Contemporary Photograph',
+    medium: 'Color film print in bronze gallery frame',
+    dimensions: '180 × 270 cm',
+    description:
+      'Sunlit courtyard promenade flanked by brightly painted Corinthian columns, palm trees, and "Entrar Sin Zapatos" banners.',
+    isPlaceholder: false,
+    position: [-14.0, 2.55, -6.84],
+    rotationY: 0,
+    artworkSize: [2.7, 1.8],
+    frameStyle: 'bronze',
+    placeholderMotif: 7,
+    customImageUrl: '/assets/vault/paint-west-n.jpg',
+    inspectOffset: [0, 2.5, 3.3],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+  {
+    id: 'paint-west-s',
+    roomId: 'west_vault',
+    kind: 'painting',
+    accessionNumber: 'VP-305',
+    title: 'Tiki Dinner by Flash (May 5, 2026)',
+    artistOrOrigin: 'Digital Snapshot · West Vault South',
+    year: '2026',
+    medium: 'Direct-flash color print in walnut gallery frame',
+    dimensions: '192 × 256 cm',
+    description:
+      'Timestamped evening dinner portrait beside a whitewashed brick wall with plated dishes, wine, and a carved ceramic tiki mug.',
+    isPlaceholder: false,
+    position: [-14.0, 2.55, 6.84],
+    rotationY: Math.PI,
+    artworkSize: [2.56, 1.92],
+    frameStyle: 'walnut',
+    placeholderMotif: 8,
+    customImageUrl: '/assets/vault/paint-west-s.jpg',
+    inspectOffset: [0, 2.5, -3.3],
+    inspectLookOffset: [0, 2.55, 0],
+  },
+  {
+    id: 'paint-west-w',
+    roomId: 'west_vault',
+    kind: 'painting',
+    accessionNumber: 'VP-306',
+    title: 'Illuminated Cross Overlook at Twilight',
+    artistOrOrigin: 'Archival Photograph · West Headwall',
+    year: 'Contemporary Photograph',
+    medium: 'Chromogenic twilight print in monumental bronze frame',
+    dimensions: '260 × 195 cm',
+    description:
+      'Silhouette portrait leaning together beneath a radiant hillside cross overlooking city lights fading into the dusk horizon.',
+    isPlaceholder: false,
+    position: [-20.84, 2.65, 0],
+    rotationY: Math.PI / 2,
+    artworkSize: [1.95, 2.6],
+    frameStyle: 'bronze',
+    placeholderMotif: 9,
+    customImageUrl: '/assets/vault/paint-west-w.jpg',
+    inspectOffset: [3.5, 2.55, 0],
+    inspectLookOffset: [0, 2.6, 0],
+  },
+
+  // ================= SPACE 4: OUTDOOR SCULPTURE COURTYARD =================
+  {
+    id: 'art-sundial',
+    roomId: 'courtyard',
+    kind: 'artifact_open',
+    accessionNumber: 'VP-401',
+    title: 'Solstice Crescent & Gnomon Spire',
+    artistOrOrigin: 'Placeholder Monument · Reflecting Pool',
+    year: '2025 (Placeholder)',
+    medium: 'Weathered Corten steel, brushed brass & granite base',
+    dimensions: '420 × 210 × 140 cm',
+    description:
+      'Monumental outdoor sculpture rising from the courtyard reflecting pool, casting shifting shadows across the water.',
+    isPlaceholder: true,
+    position: [0, 0, -16.5],
+    rotationY: 0.3,
+    artifactVariant: 'sundial_spire',
+    plinthHeight: 0.45,
+    inspectOffset: [3.8, 2.6, 4.4],
+    inspectLookOffset: [0, 2.1, 0],
+  },
+  {
+    id: 'glass-bonsai',
+    roomId: 'courtyard',
+    kind: 'artifact_glass',
+    accessionNumber: 'VP-402',
+    title: 'The Bagel Lump',
+    artistOrOrigin: 'Sculptural Oddity · Outdoor Glass Conservatory',
+    year: 'Contemporary Installation',
+    medium: 'Hand-carved terracotta resin, warm amber rope light, concrete slab inside glass vitrine',
+    dimensions: '88 × 68 × 56 cm',
+    description:
+      'A fur-carved, bear-like clay sculpture whose round head frames a clean circular void where the face should be—flanked by hollowed eyes, cupped round ears, a smiling button snout below the opening, and a warm amber rope light curving behind its base.',
+    isPlaceholder: false,
+    position: [-7.2, 0, -14.5],
+    rotationY: 0.68,
+    artifactVariant: 'bagel_lump',
+    plinthHeight: 0.9,
+    vitrineSize: [1.15, 1.25, 1.15],
+    referenceImageUrl: '/assets/images/100_0178_13d99eda.JPG',
+    inspectOffset: [1.85, 1.72, 2.05],
+    inspectLookOffset: [0, 1.42, 0],
+  },
+  {
+    id: 'art-cairn',
+    roomId: 'courtyard',
+    kind: 'artifact_open',
+    accessionNumber: 'VP-403',
+    title: 'Emerald Frog Seat Statues',
+    artistOrOrigin: 'Sculptural Seating Pair · East Terrace',
+    year: 'Contemporary Installation',
+    medium: 'Bright green lacquered fiberglass, bronze anchors, mossy turf pad',
+    dimensions: '108 × 225 × 235 cm',
+    description:
+      'A pair of oversized bright green frog statues along the eastern terrace whose wide, smooth-contoured backs and tucked hind thighs double as sculptural outdoor seats.',
+    isPlaceholder: false,
+    position: [7.0, 0, -14.5],
+    rotationY: -0.25,
+    artifactVariant: 'frog_seats',
+    plinthSize: [2.1, 0.05, 3.4],
+    plinthHeight: 0.05,
+    referenceImageUrl: '/assets/images/IMG_9398_6106abd5.JPG',
+    inspectOffset: [-3.1, 2.2, 3.3],
+    inspectLookOffset: [0, 0.65, 0],
+  },
+  {
+    id: 'paint-courtyard-w',
+    roomId: 'courtyard',
+    kind: 'painting',
+    accessionNumber: 'VP-404',
+    title: 'Winter Lights & Holiday Minion I',
+    artistOrOrigin: 'Nocturnal Flash Photograph · West Loggia',
+    year: 'Contemporary Photograph',
+    medium: 'Kiln-mounted nocturnal print in carved stone exterior frame',
+    dimensions: '192 × 256 cm',
+    description:
+      'Late-night flash portrait crouching beside a Santa-hatted holiday Minion lawn figure amid fairy lights and evergreens.',
+    isPlaceholder: false,
+    position: [-7.0, 2.5, -7.24],
+    rotationY: Math.PI,
+    artworkSize: [2.56, 1.92],
+    frameStyle: 'stone',
+    placeholderMotif: 1,
+    customImageUrl: '/assets/cloister/paint-courtyard-w.jpg',
+    inspectOffset: [0, 2.4, -3.5],
+    inspectLookOffset: [0, 2.45, 0],
+  },
+  {
+    id: 'paint-courtyard-e',
+    roomId: 'courtyard',
+    kind: 'painting',
+    accessionNumber: 'VP-405',
+    title: 'Winter Lights & Holiday Minion II',
+    artistOrOrigin: 'Nocturnal Flash Photograph · East Loggia',
+    year: 'Contemporary Photograph',
+    medium: 'Kiln-mounted nocturnal print in carved stone exterior frame',
+    dimensions: '192 × 256 cm',
+    description:
+      'Companion night flash portrait leaning over the Santa-hatted Minion sculpture with glowing string lights and striped gloves.',
+    isPlaceholder: false,
+    position: [7.0, 2.5, -7.24],
+    rotationY: Math.PI,
+    artworkSize: [2.56, 1.92],
+    frameStyle: 'stone',
+    placeholderMotif: 3,
+    customImageUrl: '/assets/cloister/paint-courtyard-e.jpg',
+    inspectOffset: [0, 2.4, -3.5],
+    inspectLookOffset: [0, 2.45, 0],
+  },
+  {
+    id: 'art-chessboard',
+    roomId: 'courtyard',
+    kind: 'artifact_open',
+    accessionNumber: 'VP-406',
+    title: 'Nocturne Staunton Chessboard',
+    artistOrOrigin: 'Monumental Courtyard Installation · Marble & Basalt',
+    year: '2025 (Placeholder)',
+    medium: 'Carved ivory marble, honed obsidian basalt, sunken stone court',
+    dimensions: '504 × 504 × 98 cm (pieces 50–84 cm)',
+    description:
+      'Monumental sunken Gothic chess court set behind the Solstice Crescent & Gnomon Spire, accessed via 3-step stone corner staircases descending to a 5-meter marble and slate board at the bottom.',
+    isPlaceholder: true,
+    position: [0, -0.6, -24.4],
+    rotationY: 0,
+    artifactVariant: 'chessboard',
+    plinthSize: [5.04, 0.14, 5.04],
+    referenceImageUrl: '/assets/images/IMG_2795_e95a36e2.jpeg',
+    referenceImageRightUrl: '/assets/images/DSCF9297_84920fec.JPG',
+    inspectOffset: [4.9, 3.9, 5.0],
+    inspectLookOffset: [0, 0.4, 0],
+  },
+];

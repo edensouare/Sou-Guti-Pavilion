@@ -1,0 +1,1270 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  ArtifactVariant,
+  ExhibitItem,
+  INITIAL_EXHIBITS,
+  LightingPreset,
+} from '../types/museum';
+import {
+  createArtifactModel,
+  createGalleryBench,
+  createGlassVitrineGroup,
+  createGothicLanternPost,
+  createGothicRoseBush,
+  createGothicUrnPlanter,
+  createIndoorPlant,
+  createOutdoorTree,
+  createPlinthGroup,
+  createWallArtworkGroup,
+  SharedModelAssets,
+  WallArtworkHandle,
+} from './models';
+import {
+  createContactShadowTexture,
+  createDarkSlateTextures,
+  createFlagstoneTextures,
+  createGothicStoneWallTextures,
+  createHerringboneOakTextures,
+  createMeadowLawnTexture,
+  createPlaceholderPaintingTexture,
+  createTravertineTextures,
+  loadCustomImageTexture,
+} from './textures';
+
+export interface AABBCollider {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export interface ExhibitSceneHandle {
+  group: THREE.Group;
+  exhibit: ExhibitItem;
+  hitProxy: THREE.Mesh;
+  artworkHandle?: WallArtworkHandle;
+  artifactHolder?: THREE.Group;
+  plinthHeight: number;
+}
+
+export interface MuseumWorld {
+  scene: THREE.Scene;
+  exhibitsMap: Map<string, ExhibitSceneHandle>;
+  clickables: THREE.Object3D[];
+  colliders: AABBCollider[];
+  rotatingArtifacts: THREE.Object3D[];
+  waterUniforms: { uTime: { value: number } };
+  setLightingPreset: (preset: LightingPreset) => void;
+  updateArtworkImage: (id: string, imageUrl?: string) => Promise<void>;
+  swapArtifactVariant: (id: string, variant: ArtifactVariant) => void;
+  setHoveredExhibit: (id: string | null) => void;
+  dispose: () => void;
+}
+
+export function groundHeightAt(x: number, z: number): number {
+  if (Math.abs(x) < 6.4 && Math.abs(z + 24.4) < 6.4) {
+    return -0.75;
+  }
+  if (x >= -15 && x <= 15 && z >= -33 && z <= 9) {
+    return -0.05;
+  }
+  if (x >= -23 && x <= 23 && z >= -9 && z <= 9) {
+    return -0.05;
+  }
+  const distFromCourtyard = Math.max(0, Math.hypot(x * 0.65, z + 15) - 18);
+  const blend = Math.min(1, distFromCourtyard / 18);
+  const undulation =
+    Math.sin(x * 0.08) * Math.cos(z * 0.07) * 1.4 +
+    Math.sin(x * 0.03 + 1.2) * 0.9;
+  return -0.05 + blend * Math.max(-0.2, undulation + 0.5);
+}
+
+export function buildMuseumWorld(
+  renderer: THREE.WebGLRenderer,
+  isSoftwareGl: boolean
+): MuseumWorld {
+  const scene = new THREE.Scene();
+
+  // Studio environment reflections (RoomEnvironment) for refractive glass & dark metals
+  const pmremGenerator = new THREE.PMREMGenerator(renderer);
+  const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.55;
+  pmremGenerator.dispose();
+
+  const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+  const contactShadowTex = createContactShadowTexture();
+  const assets: SharedModelAssets = {
+    contactShadowTex,
+    maxAnisotropy,
+    isSoftwareGl,
+  };
+
+  // Moody dark Gothic sky & matching horizon fog
+  const skyColor = new THREE.Color(0x161c26);
+  scene.background = skyColor;
+  scene.fog = new THREE.FogExp2(0x161c26, 0.015);
+
+  // Dark Ambient & Moonlight Key Rig (1 shadow caster total for crisp performance)
+  const hemiLight = new THREE.HemisphereLight(0x4b5e7c, 0x181513, 0.36);
+  hemiLight.position.set(0, 30, 0);
+  scene.add(hemiLight);
+
+  const moonKeyLight = new THREE.DirectionalLight(0x9cb8e3, 1.05);
+  moonKeyLight.position.set(18, 26, -24);
+  moonKeyLight.target.position.set(0, 0, -8);
+  scene.add(moonKeyLight.target);
+  if (!isSoftwareGl) {
+    moonKeyLight.castShadow = true;
+    moonKeyLight.shadow.mapSize.set(2048, 2048);
+    moonKeyLight.shadow.camera.near = 2;
+    moonKeyLight.shadow.camera.far = 80;
+    const d = 28;
+    moonKeyLight.shadow.camera.left = -d;
+    moonKeyLight.shadow.camera.right = d;
+    moonKeyLight.shadow.camera.top = d;
+    moonKeyLight.shadow.camera.bottom = -d;
+    moonKeyLight.shadow.bias = -0.0005;
+    moonKeyLight.shadow.normalBias = 0.02;
+  }
+  scene.add(moonKeyLight);
+
+  // Subtle warm atmospheric room pool lights (dark ambient core, spotlight drama)
+  const rotundaCoreLight = new THREE.PointLight(0xffd79e, 11, 16, 1.7);
+  rotundaCoreLight.position.set(0, 5.2, 0);
+  scene.add(rotundaCoreLight);
+
+  const eastSalonCoreLight = new THREE.PointLight(0xffcfa0, 9.5, 16, 1.7);
+  eastSalonCoreLight.position.set(14, 4.7, 0);
+  scene.add(eastSalonCoreLight);
+
+  const westVaultCoreLight = new THREE.PointLight(0xffc988, 8.5, 16, 1.7);
+  westVaultCoreLight.position.set(-14, 4.5, 0);
+  scene.add(westVaultCoreLight);
+
+  const colliders: AABBCollider[] = [];
+
+  // ================= 1. FLOORS =================
+  const travertine = createTravertineTextures(maxAnisotropy);
+  const rotundaFloorMat = new THREE.MeshStandardMaterial({
+    map: travertine.map,
+    bumpMap: travertine.bumpMap,
+    bumpScale: 0.014,
+    roughness: 0.34,
+    metalness: 0.06,
+  });
+  const rotundaFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(14, 14),
+    rotundaFloorMat
+  );
+  rotundaFloor.rotation.x = -Math.PI / 2;
+  rotundaFloor.receiveShadow = true;
+  scene.add(rotundaFloor);
+
+  const oak = createHerringboneOakTextures(maxAnisotropy);
+  const eastFloorMat = new THREE.MeshStandardMaterial({
+    map: oak.map,
+    roughnessMap: oak.roughnessMap,
+    roughness: 0.42,
+    metalness: 0.06,
+  });
+  const eastFloor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), eastFloorMat);
+  eastFloor.rotation.x = -Math.PI / 2;
+  eastFloor.position.set(14, 0, 0);
+  eastFloor.receiveShadow = true;
+  scene.add(eastFloor);
+
+  const slate = createDarkSlateTextures(maxAnisotropy);
+  const westFloorMat = new THREE.MeshStandardMaterial({
+    map: slate.map,
+    bumpMap: slate.bumpMap,
+    bumpScale: 0.015,
+    roughness: 0.38,
+    metalness: 0.1,
+  });
+  const westFloor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), westFloorMat);
+  westFloor.rotation.x = -Math.PI / 2;
+  westFloor.position.set(-14, 0, 0);
+  westFloor.receiveShadow = true;
+  scene.add(westFloor);
+
+  // ================= 2. GOTHIC WALLS & ARCHITECTURAL SHELL =================
+  const rotundaStone = createGothicStoneWallTextures('#373330', maxAnisotropy);
+  const rotundaWallMat = new THREE.MeshStandardMaterial({
+    map: rotundaStone.map,
+    bumpMap: rotundaStone.bumpMap,
+    bumpScale: 0.02,
+    roughness: 0.86,
+    metalness: 0.04,
+  });
+
+  const crimsonStone = createGothicStoneWallTextures('#391D21', maxAnisotropy);
+  const crimsonWallMat = new THREE.MeshStandardMaterial({
+    map: crimsonStone.map,
+    bumpMap: crimsonStone.bumpMap,
+    bumpScale: 0.018,
+    roughness: 0.84,
+    metalness: 0.04,
+  });
+
+  const vaultStone = createGothicStoneWallTextures('#1F1D1C', maxAnisotropy);
+  const vaultWallMat = new THREE.MeshStandardMaterial({
+    map: vaultStone.map,
+    bumpMap: vaultStone.bumpMap,
+    bumpScale: 0.022,
+    roughness: 0.86,
+    metalness: 0.05,
+  });
+
+  const exteriorStone = createGothicStoneWallTextures('#413D39', maxAnisotropy);
+  const exteriorStoneMat = new THREE.MeshStandardMaterial({
+    map: exteriorStone.map,
+    bumpMap: exteriorStone.bumpMap,
+    bumpScale: 0.024,
+    roughness: 0.88,
+    metalness: 0.04,
+  });
+
+  const wroughtIronMat = new THREE.MeshStandardMaterial({
+    color: 0x1d1b1a,
+    metalness: 0.86,
+    roughness: 0.34,
+  });
+
+  const agedBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x5c492c,
+    metalness: 0.84,
+    roughness: 0.3,
+  });
+
+  const darkTimberMat = new THREE.MeshStandardMaterial({
+    color: 0x221913,
+    roughness: 0.74,
+    metalness: 0.04,
+  });
+
+  function addWallBox(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    addCollider = true
+  ) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    if (addCollider) {
+      colliders.push({
+        minX: x - w / 2,
+        maxX: x + w / 2,
+        minZ: z - d / 2,
+        maxZ: z + d / 2,
+      });
+    }
+    return mesh;
+  }
+
+  const wallT = 0.36;
+  // South continuous wall across all 3 rooms
+  addWallBox(0, 3.1, 7.02, 14.2, 6.2, wallT, rotundaWallMat);
+  addWallBox(14, 2.7, 7.02, 14.2, 5.4, wallT, crimsonWallMat);
+  addWallBox(-14, 2.6, 7.02, 14.2, 5.2, wallT, vaultWallMat);
+
+  // Far East & West outer walls
+  addWallBox(21.02, 2.7, 0, wallT, 5.4, 14.4, crimsonWallMat);
+  addWallBox(-21.02, 2.6, 0, wallT, 5.2, 14.4, vaultWallMat);
+
+  // North facade walls with central 6.4m Gothic portico
+  addWallBox(-14.0, 2.6, -7.02, 14.2, 5.2, wallT, vaultWallMat);
+  addWallBox(-5.1, 3.1, -7.02, 3.8, 6.2, wallT, rotundaWallMat);
+  addWallBox(5.1, 3.1, -7.02, 3.8, 6.2, wallT, rotundaWallMat);
+  addWallBox(0, 5.35, -7.02, 6.4, 1.7, wallT, rotundaWallMat, false);
+  addWallBox(14.0, 2.7, -7.02, 14.2, 5.4, wallT, crimsonWallMat);
+
+  // Exterior Gothic stone facade cladding on North Courtyard wall
+  addWallBox(-12.1, 2.6, -7.22, 18.0, 5.2, 0.08, exteriorStoneMat, false);
+  addWallBox(12.1, 2.7, -7.22, 18.0, 5.4, 0.08, exteriorStoneMat, false);
+
+  // Gothic stone pilasters along Rotunda corners
+  [
+    [-6.6, -6.6],
+    [6.6, -6.6],
+    [-6.6, 6.6],
+    [6.6, 6.6],
+  ].forEach(([px, pz]) => {
+    addWallBox(px, 3.1, pz, 0.48, 6.2, 0.48, exteriorStoneMat, false);
+  });
+
+  // North Portico Gothic stone & wrought-iron columns + pointed arch ribs
+  [-3.2, 3.2].forEach((cx) => {
+    const colBase = new THREE.Mesh(
+      new THREE.BoxGeometry(0.58, 0.34, 0.58),
+      exteriorStoneMat
+    );
+    colBase.position.set(cx, 0.17, -7.02);
+    scene.add(colBase);
+
+    const shaft = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.26, 4.2, 12),
+      exteriorStoneMat
+    );
+    shaft.position.set(cx, 2.25, -7.02);
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    scene.add(shaft);
+
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.6, 0.24, 0.6),
+      wroughtIronMat
+    );
+    cap.position.set(cx, 4.4, -7.02);
+    scene.add(cap);
+  });
+
+  // Interior Partition Walls with Gothic archway trim
+  // Rotunda <-> Crimson Salon (x = +7.0)
+  addWallBox(7.0, 2.9, -4.45, 0.34, 5.8, 5.1, rotundaWallMat);
+  addWallBox(7.0, 2.9, 4.45, 0.34, 5.8, 5.1, rotundaWallMat);
+  addWallBox(7.0, 5.0, 0, 0.34, 1.6, 3.8, rotundaWallMat, false);
+  addWallBox(7.0, 2.1, -1.9, 0.42, 4.2, 0.1, wroughtIronMat, false);
+  addWallBox(7.0, 2.1, 1.9, 0.42, 4.2, 0.1, wroughtIronMat, false);
+  addWallBox(7.0, 4.2, 0, 0.42, 0.12, 3.9, wroughtIronMat, false);
+
+  // Rotunda <-> Obsidian Vault (x = -7.0)
+  addWallBox(-7.0, 2.9, -4.45, 0.34, 5.8, 5.1, vaultWallMat);
+  addWallBox(-7.0, 2.9, 4.45, 0.34, 5.8, 5.1, vaultWallMat);
+  addWallBox(-7.0, 5.0, 0, 0.34, 1.6, 3.8, vaultWallMat, false);
+  addWallBox(-7.0, 2.1, -1.9, 0.42, 4.2, 0.1, wroughtIronMat, false);
+  addWallBox(-7.0, 2.1, 1.9, 0.42, 4.2, 0.1, wroughtIronMat, false);
+  addWallBox(-7.0, 4.2, 0, 0.42, 0.12, 3.9, wroughtIronMat, false);
+
+  // ================= 3. CEILINGS & STAINED-GLASS SKYLIGHT =================
+  addWallBox(0, 6.2, -4.65, 14.4, 0.3, 4.7, rotundaWallMat, false);
+  addWallBox(0, 6.2, 4.65, 14.4, 0.3, 4.7, rotundaWallMat, false);
+  addWallBox(-4.65, 6.2, 0, 4.7, 0.3, 4.6, rotundaWallMat, false);
+  addWallBox(4.65, 6.2, 0, 4.7, 0.3, 4.6, rotundaWallMat, false);
+
+  // Wrought-iron gothic skylight grid + moody slate/amber stained glass
+  for (let i = -1; i <= 1; i++) {
+    addWallBox(i * 1.5, 6.25, 0, 0.08, 0.14, 4.6, wroughtIronMat, false);
+    addWallBox(0, 6.25, i * 1.5, 4.6, 0.14, 0.08, wroughtIronMat, false);
+  }
+  const skylightGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x3b4d68,
+    transparent: true,
+    opacity: 0.42,
+    roughness: 0.15,
+    depthWrite: false,
+  });
+  const oculusGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.6, 4.6),
+    skylightGlassMat
+  );
+  oculusGlass.rotation.x = Math.PI / 2;
+  oculusGlass.position.set(0, 6.32, 0);
+  scene.add(oculusGlass);
+
+  // Crimson Salon ceiling + dark iron track rails
+  addWallBox(14, 5.4, 0, 14.4, 0.25, 14.4, crimsonWallMat, false);
+  [-3.8, 3.8].forEach((offset) => {
+    addWallBox(14, 5.22, offset, 9.5, 0.06, 0.06, wroughtIronMat, false);
+    addWallBox(14 + offset, 5.22, 0, 0.06, 0.06, 9.5, wroughtIronMat, false);
+  });
+
+  // Obsidian Vault coffered dark timber ceiling
+  addWallBox(-14, 5.2, 0, 14.4, 0.25, 14.4, vaultWallMat, false);
+  for (let bx = -19; bx <= -9; bx += 2.5) {
+    addWallBox(bx, 5.02, 0, 0.22, 0.22, 13.6, darkTimberMat, false);
+  }
+  for (let bz = -5; bz <= 5; bz += 5) {
+    addWallBox(-14, 5.02, bz, 13.6, 0.22, 0.22, darkTimberMat, false);
+  }
+
+  // Dark oak gallery benches
+  const eastBench = createGalleryBench(assets);
+  eastBench.position.set(14, 0, 3.8);
+  scene.add(eastBench);
+  colliders.push({ minX: 12.8, maxX: 15.2, minZ: 3.3, maxZ: 4.3 });
+
+  const westBench = createGalleryBench(assets);
+  westBench.position.set(-14, 0, 4.0);
+  scene.add(westBench);
+  colliders.push({ minX: -15.2, maxX: -12.8, minZ: 3.5, maxZ: 4.5 });
+
+  // ================= 4. OUTDOOR GOTHIC CLOISTER & TERRAIN =================
+  const flagstone = createFlagstoneTextures(maxAnisotropy);
+  const terraceMat = new THREE.MeshStandardMaterial({
+    map: flagstone.map,
+    bumpMap: flagstone.bumpMap,
+    bumpScale: 0.022,
+    roughness: 0.8,
+    metalness: 0.04,
+  });
+
+  // Split courtyard terrace slabs around the 7.20m x 7.20m sunken chess pit (center [0, -24.4])
+  const addTerraceSlab = (w: number, d: number, x: number, z: number) => {
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), terraceMat);
+    slab.position.set(x, -0.07, z);
+    slab.receiveShadow = true;
+    scene.add(slab);
+  };
+  addTerraceSlab(27.0, 13.8, 0, -13.9);    // South terrace (z: -20.8 .. -7.0)
+  addTerraceSlab(9.9, 7.2, -8.55, -24.4);  // West flank beside pit (x: -13.5 .. -3.6)
+  addTerraceSlab(9.9, 7.2, 8.55, -24.4);   // East flank beside pit (x: 3.6 .. 13.5)
+  addTerraceSlab(9.8, 3.4, 0, -29.7);      // North apse terrace behind pit (z: -31.4 .. -28.0)
+
+  // Sunken Chess Court pit floor (bottom at y = -0.60)
+  const chessPitCenterZ = -24.4;
+  const pitHalf = 3.6;
+  const pitFloorY = -0.6;
+  const pitFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(7.24, 0.14, 7.24),
+    terraceMat
+  );
+  pitFloor.position.set(0, pitFloorY - 0.07, chessPitCenterZ);
+  pitFloor.receiveShadow = true;
+  scene.add(pitFloor);
+
+  // Stone retaining walls lining the 4 sides of the sunken chess pit
+  const pitWallConfigs: Array<[number, number, number, number]> = [
+    [0, chessPitCenterZ + pitHalf + 0.11, 7.42, 0.22], // South wall
+    [0, chessPitCenterZ - pitHalf - 0.11, 7.42, 0.22], // North wall
+    [-pitHalf - 0.11, chessPitCenterZ, 0.22, 7.2],     // West wall
+    [pitHalf + 0.11, chessPitCenterZ, 0.22, 7.2],      // East wall
+  ];
+  pitWallConfigs.forEach(([wx, wz, ww, wd]) => {
+    const wall = new THREE.Mesh(
+      new THREE.BoxGeometry(ww, 0.6, wd),
+      exteriorStoneMat
+    );
+    wall.position.set(wx, -0.32, wz);
+    wall.receiveShadow = true;
+    wall.castShadow = true;
+    scene.add(wall);
+  });
+
+  // Low carved stone coping curbs along the middle of each pit side (leaving all 4 corners open for stairs)
+  const pitCopingMat = new THREE.MeshStandardMaterial({
+    color: 0x4b4844,
+    roughness: 0.78,
+  });
+  const pitCurbSpecs: Array<[number, number, number, number]> = [
+    [0, chessPitCenterZ + pitHalf + 0.15, 4.32, 0.24],
+    [0, chessPitCenterZ - pitHalf - 0.15, 4.32, 0.24],
+    [-pitHalf - 0.15, chessPitCenterZ, 0.24, 4.32],
+    [pitHalf + 0.15, chessPitCenterZ, 0.24, 4.32],
+  ];
+  pitCurbSpecs.forEach(([cx, cz, cw, cd]) => {
+    const curb = new THREE.Mesh(
+      new THREE.BoxGeometry(cw, 0.18, cd),
+      pitCopingMat
+    );
+    curb.position.set(cx, 0.06, cz);
+    curb.castShadow = true;
+    curb.receiveShadow = true;
+    scene.add(curb);
+    colliders.push({
+      minX: cx - cw * 0.5,
+      maxX: cx + cw * 0.5,
+      minZ: cz - cd * 0.5,
+      maxZ: cz + cd * 0.5,
+    });
+  });
+
+  // 4 Corner 3-step stone staircases descending from courtyard terrace (-0.02) to pit floor (-0.60)
+  const cornerSigns: Array<[number, number]> = [
+    [-1, -1], // NW corner
+    [1, -1],  // NE corner
+    [-1, 1],  // SW corner
+    [1, 1],   // SE corner
+  ];
+  const stepSpecs = [
+    { inset: 0.48, topY: -0.165 },
+    { inset: 0.96, topY: -0.31 },
+    { inset: 1.44, topY: -0.455 },
+  ];
+  cornerSigns.forEach(([sx, sz]) => {
+    stepSpecs.forEach(({ inset, topY }) => {
+      const bodyHeight = topY - pitFloorY - 0.02;
+      const shape = new THREE.Shape();
+      // Shape (x, y) rotates around X by -PI/2 -> world (x, z, -y)
+      const ax = sx * pitHalf;
+      const ay = -sz * pitHalf;
+      const bx = sx * (pitHalf - inset);
+      const by = -sz * pitHalf;
+      const cxPt = sx * pitHalf;
+      const cyPt = -sz * (pitHalf - inset);
+
+      shape.moveTo(ax, ay);
+      if (sx * sz < 0) {
+        shape.lineTo(bx, by);
+        shape.lineTo(cxPt, cyPt);
+      } else {
+        shape.lineTo(cxPt, cyPt);
+        shape.lineTo(bx, by);
+      }
+      shape.closePath();
+
+      const riserGeo = new THREE.ExtrudeGeometry(shape, {
+        depth: bodyHeight,
+        bevelEnabled: false,
+      });
+      riserGeo.rotateX(-Math.PI / 2);
+      const riser = new THREE.Mesh(riserGeo, exteriorStoneMat);
+      riser.position.set(0, pitFloorY, chessPitCenterZ);
+      riser.castShadow = true;
+      riser.receiveShadow = true;
+      scene.add(riser);
+
+      const treadGeo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.022,
+        bevelEnabled: true,
+        bevelThickness: 0.004,
+        bevelSize: 0.008,
+        bevelSegments: 1,
+      });
+      treadGeo.rotateX(-Math.PI / 2);
+      const tread = new THREE.Mesh(treadGeo, pitCopingMat);
+      tread.position.set(0, topY - 0.022, chessPitCenterZ);
+      tread.castShadow = true;
+      tread.receiveShadow = true;
+      scene.add(tread);
+    });
+  });
+
+  // Rolling gothic meadow extending into horizon fog
+  const meadowGeo = new THREE.PlaneGeometry(180, 180, 72, 72);
+  meadowGeo.rotateX(-Math.PI / 2);
+  const posAttr = meadowGeo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const vx = posAttr.getX(i);
+    const vz = posAttr.getZ(i) - 20;
+    posAttr.setZ(i, vz);
+    posAttr.setY(i, groundHeightAt(vx, vz));
+  }
+  meadowGeo.computeVertexNormals();
+
+  const meadowMat = new THREE.MeshStandardMaterial({
+    map: createMeadowLawnTexture(maxAnisotropy),
+    roughness: 0.94,
+    metalness: 0.0,
+  });
+  const meadow = new THREE.Mesh(meadowGeo, meadowMat);
+  meadow.receiveShadow = true;
+  scene.add(meadow);
+
+  // Low weathered stone terrace parapet + chess apse parapet
+  addWallBox(-13.4, 0.25, -17.5, 0.45, 0.55, 21, exteriorStoneMat);
+  addWallBox(13.4, 0.25, -17.5, 0.45, 0.55, 21, exteriorStoneMat);
+  addWallBox(-9.15, 0.25, -28.0, 8.7, 0.55, 0.45, exteriorStoneMat);
+  addWallBox(9.15, 0.25, -28.0, 8.7, 0.55, 0.45, exteriorStoneMat);
+  addWallBox(0, 0.25, -31.2, 10.2, 0.55, 0.45, exteriorStoneMat);
+  addWallBox(-4.9, 0.25, -29.6, 0.45, 0.55, 3.4, exteriorStoneMat);
+  addWallBox(4.9, 0.25, -29.6, 0.45, 0.55, 3.4, exteriorStoneMat);
+
+  // Wrought-iron gothic railings along the terrace edges
+  [-13.4, 13.4].forEach((rx) => {
+    addWallBox(rx, 0.92, -17.5, 0.05, 0.05, 20.6, wroughtIronMat, false);
+    for (let rz = -27.2; rz <= -8; rz += 1.2) {
+      const picket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.018, 0.48, 6),
+        wroughtIronMat
+      );
+      picket.position.set(rx, 0.72, rz);
+      scene.add(picket);
+    }
+  });
+
+  // Obsidian Reflecting Pool
+  const poolBasin = new THREE.Mesh(
+    new THREE.BoxGeometry(8.6, 0.14, 5.6),
+    new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.35 })
+  );
+  poolBasin.position.set(0, -0.1, -16.5);
+  poolBasin.receiveShadow = true;
+  scene.add(poolBasin);
+
+  const copingMat = new THREE.MeshStandardMaterial({
+    color: 0x4b4844,
+    roughness: 0.78,
+  });
+  const copingN = new THREE.Mesh(new THREE.BoxGeometry(9.1, 0.16, 0.35), copingMat);
+  copingN.position.set(0, 0.02, -19.45);
+  scene.add(copingN);
+  const copingS = new THREE.Mesh(new THREE.BoxGeometry(9.1, 0.16, 0.35), copingMat);
+  copingS.position.set(0, 0.02, -13.55);
+  scene.add(copingS);
+  const copingW = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 5.6), copingMat);
+  copingW.position.set(-4.38, 0.02, -16.5);
+  scene.add(copingW);
+  const copingE = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 5.6), copingMat);
+  copingE.position.set(4.38, 0.02, -16.5);
+  scene.add(copingE);
+  colliders.push({ minX: -4.6, maxX: 4.6, minZ: -19.6, maxZ: -13.4 });
+
+  // Animated dark reflective water surface via onBeforeCompile
+  const waterUniforms = { uTime: { value: 0 } };
+  const waterMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1a2c36,
+    roughness: 0.06,
+    metalness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    transparent: true,
+    opacity: 0.88,
+  });
+  waterMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = waterUniforms.uTime;
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>
+      uniform float uTime;`
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float wave = sin(position.x * 2.2 + uTime * 1.4) * 0.012 + cos(position.y * 2.6 - uTime * 1.1) * 0.01;
+      transformed.z += wave;`
+    );
+  };
+  const waterMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.4, 5.4, 32, 24),
+    waterMat
+  );
+  waterMesh.rotation.x = -Math.PI / 2;
+  waterMesh.position.set(0, 0.01, -16.5);
+  scene.add(waterMesh);
+
+  // ================= 5. INDOOR & PRETTY GOTHIC OUTDOOR PLANTS =================
+  const indoorPlantSpecs: Array<{
+    variant: 'fiddle' | 'palm' | 'sansevieria';
+    pos: [number, number, number];
+  }> = [
+    { variant: 'fiddle', pos: [-4.8, 0, -5.2] },
+    { variant: 'fiddle', pos: [4.8, 0, -5.2] },
+    { variant: 'sansevieria', pos: [19.4, 0, -5.5] },
+    { variant: 'palm', pos: [8.8, 0, 5.5] },
+    { variant: 'palm', pos: [-9.0, 0, -5.4] },
+    { variant: 'sansevieria', pos: [-19.4, 0, 5.4] },
+  ];
+  indoorPlantSpecs.forEach((spec) => {
+    const plant = createIndoorPlant(spec.variant, assets);
+    plant.position.set(...spec.pos);
+    scene.add(plant);
+    colliders.push({
+      minX: spec.pos[0] - 0.5,
+      maxX: spec.pos[0] + 0.5,
+      minZ: spec.pos[2] - 0.5,
+      maxZ: spec.pos[2] + 0.5,
+    });
+  });
+
+  // Hero Courtyard Weeping Willows, Twisted Gothic Oaks & Black Cypresses
+  const courtyardTrees: Array<{
+    species: 'willow' | 'cypress' | 'gothic_oak';
+    pos: [number, number, number];
+    scale: number;
+  }> = [
+    { species: 'willow', pos: [-8.2, 0, -21.2], scale: 1.05 },
+    { species: 'willow', pos: [8.2, 0, -21.2], scale: 0.98 },
+    { species: 'gothic_oak', pos: [-11.4, 0, -17.5], scale: 0.95 },
+    { species: 'gothic_oak', pos: [11.4, 0, -17.5], scale: 0.95 },
+    { species: 'cypress', pos: [-11.8, 0, -10.8], scale: 1.04 },
+    { species: 'cypress', pos: [11.8, 0, -10.8], scale: 1.08 },
+    { species: 'cypress', pos: [-10.5, 0, -25.8], scale: 0.96 },
+    { species: 'cypress', pos: [10.5, 0, -25.8], scale: 0.98 },
+  ];
+  courtyardTrees.forEach((t) => {
+    const tree = createOutdoorTree(t.species, assets);
+    tree.position.set(t.pos[0], t.pos[1], t.pos[2]);
+    tree.scale.setScalar(t.scale);
+    scene.add(tree);
+    colliders.push({
+      minX: t.pos[0] - 0.75,
+      maxX: t.pos[0] + 0.75,
+      minZ: t.pos[2] - 0.75,
+      maxZ: t.pos[2] + 0.75,
+    });
+  });
+
+  // Pretty & Gothic Rose Bushes + Wrought-Iron Obelisks framing garden beds
+  const roseSpecs: Array<{
+    tone: 'crimson' | 'blush_ivory';
+    obelisk: boolean;
+    pos: [number, number, number];
+  }> = [
+    { tone: 'crimson', obelisk: true, pos: [-9.6, 0.08, -13.2] },
+    { tone: 'blush_ivory', obelisk: false, pos: [-10.8, 0.08, -14.8] },
+    { tone: 'crimson', obelisk: false, pos: [-9.4, 0.08, -16.6] },
+    { tone: 'crimson', obelisk: true, pos: [-10.8, 0.08, -23.5] },
+    { tone: 'crimson', obelisk: true, pos: [9.6, 0.08, -13.2] },
+    { tone: 'blush_ivory', obelisk: false, pos: [10.8, 0.08, -14.8] },
+    { tone: 'crimson', obelisk: false, pos: [9.4, 0.08, -16.6] },
+    { tone: 'blush_ivory', obelisk: true, pos: [10.8, 0.08, -23.5] },
+  ];
+  roseSpecs.forEach((r) => {
+    const bush = createGothicRoseBush(r.tone, r.obelisk, assets);
+    bush.position.set(...r.pos);
+    scene.add(bush);
+  });
+
+  // Fluted Gothic Stone Urns (Crimson Lilies, Silver Ferns, Trailing Ivy)
+  const urnSpecs: Array<{
+    variant: 'crimson_lily' | 'silver_fern' | 'ivy_urn';
+    pos: [number, number, number];
+  }> = [
+    { variant: 'crimson_lily', pos: [-4.1, 0, -8.5] },
+    { variant: 'crimson_lily', pos: [4.1, 0, -8.5] },
+    { variant: 'ivy_urn', pos: [-4.9, 0, -13.3] },
+    { variant: 'ivy_urn', pos: [4.9, 0, -13.3] },
+    { variant: 'silver_fern', pos: [-4.9, 0, -19.7] },
+    { variant: 'silver_fern', pos: [4.9, 0, -19.7] },
+  ];
+  urnSpecs.forEach((u) => {
+    const urn = createGothicUrnPlanter(u.variant, assets);
+    urn.position.set(...u.pos);
+    scene.add(urn);
+    colliders.push({
+      minX: u.pos[0] - 0.42,
+      maxX: u.pos[0] + 0.42,
+      minZ: u.pos[2] - 0.42,
+      maxZ: u.pos[2] + 0.42,
+    });
+  });
+
+  // Gothic Garden Stone Lantern Posts with warm glowing amber PointLights
+  const lanternLights: THREE.PointLight[] = [];
+  const lanternCoords: Array<[number, number, number]> = [
+    [-4.9, 0, -11.6],
+    [4.9, 0, -11.6],
+    [-4.9, 0, -21.4],
+    [4.9, 0, -21.4],
+    [-4.35, 0, -28.4],
+    [4.35, 0, -28.4],
+  ];
+  lanternCoords.forEach(([lx, ly, lz]) => {
+    const lantern = createGothicLanternPost(assets);
+    lantern.position.set(lx, ly, lz);
+    scene.add(lantern);
+    const lLight = new THREE.PointLight(0xffb563, 4.5, 10, 1.8);
+    lLight.position.set(lx, 1.95, lz);
+    scene.add(lLight);
+    lanternLights.push(lLight);
+  });
+
+  // Stone garden beds & InstancedMesh gothic heather, dark ferns & distant pine forest
+  const bedMat = new THREE.MeshStandardMaterial({
+    color: 0x29231d,
+    roughness: 0.95,
+  });
+  [
+    [-10.4, -18.5, 3.6, 12.2],
+    [10.4, -18.5, 3.6, 12.2],
+  ].forEach(([bx, bz, bw, bd]) => {
+    const bed = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.16, bd), bedMat);
+    bed.position.set(bx, 0.04, bz);
+    bed.receiveShadow = true;
+    scene.add(bed);
+  });
+
+  const shrubGeo = new THREE.DodecahedronGeometry(0.42, 1);
+  const shrubMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.86,
+    metalness: 0.0,
+  });
+  const shrubPositions: Array<[number, number, number]> = [];
+  for (let i = 0; i < 16; i++) {
+    shrubPositions.push([
+      -10.3 + ((i % 3) - 1) * 0.95,
+      0.28,
+      -12.6 - i * 0.78,
+    ]);
+    shrubPositions.push([
+      10.3 + ((i % 3) - 1) * 0.95,
+      0.28,
+      -12.6 - i * 0.78,
+    ]);
+  }
+  const perimeterCount = 46;
+  const totalInstances = shrubPositions.length + perimeterCount;
+  const foliageInst = new THREE.InstancedMesh(shrubGeo, shrubMat, totalInstances);
+  foliageInst.castShadow = true;
+  foliageInst.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  const tint = new THREE.Color();
+
+  shrubPositions.forEach(([sx, sy, sz], idx) => {
+    const s = 0.7 + ((idx * 17) % 30) / 100;
+    dummy.position.set(sx, sy, sz);
+    dummy.scale.set(s * 1.15, s * 0.72, s * 1.15);
+    dummy.rotation.y = idx * 0.7;
+    dummy.updateMatrix();
+    foliageInst.setMatrixAt(idx, dummy.matrix);
+    // Mix deep gothic fern greens and dark plum-heather blooms
+    if (idx % 3 === 0) {
+      tint.setHSL(0.78, 0.36, 0.24 + (idx % 2) * 0.04); // plum heather
+    } else {
+      tint.setHSL(0.34 + (idx % 3) * 0.02, 0.32, 0.18 + (idx % 3) * 0.03); // dark fern
+    }
+    foliageInst.setColorAt(idx, tint);
+  });
+
+  for (let i = 0; i < perimeterCount; i++) {
+    const angle = (i / perimeterCount) * Math.PI * 1.35 - Math.PI * 1.175;
+    const radius = 34 + (i % 5) * 7.5;
+    const gx = Math.cos(angle) * radius;
+    const gz = Math.sin(angle) * radius - 14;
+    const gy = groundHeightAt(gx, gz);
+    const scale = 3.8 + (i % 4) * 1.15;
+    dummy.position.set(gx, gy + scale * 0.72, gz);
+    dummy.scale.set(scale * 0.72, scale * 1.45, scale * 0.72);
+    dummy.rotation.y = i * 1.1;
+    dummy.updateMatrix();
+    const instIdx = shrubPositions.length + i;
+    foliageInst.setMatrixAt(instIdx, dummy.matrix);
+    tint.setHSL(0.33 + (i % 4) * 0.015, 0.26, 0.13 + (i % 3) * 0.02);
+    foliageInst.setColorAt(instIdx, tint);
+  }
+  foliageInst.instanceMatrix.needsUpdate = true;
+  if (foliageInst.instanceColor) foliageInst.instanceColor.needsUpdate = true;
+  foliageInst.computeBoundingSphere();
+  scene.add(foliageInst);
+
+  // Mossy granite boulders around outer meadow
+  const boulderGeo = new THREE.DodecahedronGeometry(1.1, 1);
+  const boulderMat = new THREE.MeshStandardMaterial({
+    color: 0x3f3c38,
+    roughness: 0.92,
+  });
+  for (let i = 0; i < 14; i++) {
+    const ang = -Math.PI * 0.95 + (i / 13) * Math.PI * 0.9;
+    const rad = 22 + (i % 3) * 5;
+    const bx = Math.cos(ang) * rad;
+    const bz = Math.sin(ang) * rad - 16;
+    const boulder = new THREE.Mesh(boulderGeo, boulderMat);
+    boulder.position.set(bx, groundHeightAt(bx, bz) + 0.35, bz);
+    boulder.scale.set(1.2, 0.65, 0.95);
+    boulder.rotation.y = i * 0.9;
+    boulder.receiveShadow = true;
+    scene.add(boulder);
+  }
+
+  // ================= 6. EXHIBITS + DEDICATED WALL ART SPOTLIGHTS =================
+  const exhibitsMap = new Map<string, ExhibitSceneHandle>();
+  const clickables: THREE.Object3D[] = [];
+  const rotatingArtifacts: THREE.Object3D[] = [];
+  const wallSpotlights: THREE.SpotLight[] = [];
+  const vitrineLights: THREE.PointLight[] = [];
+
+  INITIAL_EXHIBITS.forEach((item) => {
+    const exhibit = { ...item };
+    const root = new THREE.Group();
+    root.position.set(...exhibit.position);
+    root.rotation.y = exhibit.rotationY;
+    scene.add(root);
+
+    if (exhibit.kind === 'painting') {
+      const artworkHandle = createWallArtworkGroup(exhibit, assets);
+      root.add(artworkHandle.group);
+      clickables.push(artworkHandle.hitProxy);
+
+      // Dedicated museum gallery spotlight aimed directly at the painting canvas!
+      const spot = new THREE.SpotLight(
+        0xffdfb3,
+        14,
+        8.5,
+        Math.PI / 5.2,
+        0.72,
+        1.75
+      );
+      const [, artH] = exhibit.artworkSize ?? [2.0, 1.5];
+      // Positioned in local painting frame space (+Z is in front of wall)
+      spot.position.set(0, artH * 0.65 + 1.15, 1.65);
+      spot.target.position.set(0, -0.05, 0.04);
+      root.add(spot);
+      root.add(spot.target);
+      wallSpotlights.push(spot);
+
+      exhibitsMap.set(exhibit.id, {
+        group: root,
+        exhibit,
+        hitProxy: artworkHandle.hitProxy,
+        artworkHandle,
+        plinthHeight: 0,
+      });
+    } else {
+      const [customW, customH, customD] = exhibit.plinthSize ?? [0, 0, 0];
+      const plinthH = exhibit.plinthSize
+        ? customH
+        : exhibit.plinthHeight ?? 1.0;
+      const isGlass = exhibit.kind === 'artifact_glass';
+      const [vw, vh, vd] = exhibit.vitrineSize ?? [1.0, 1.1, 1.0];
+      const plinthW = exhibit.plinthSize
+        ? customW
+        : isGlass
+        ? vw + 0.08
+        : exhibit.id === 'art-sundial'
+        ? 1.8
+        : 0.92;
+      const plinthD = exhibit.plinthSize
+        ? customD
+        : isGlass
+        ? vd + 0.08
+        : exhibit.id === 'art-sundial'
+        ? 1.8
+        : 0.92;
+
+      const tone =
+        exhibit.roomId === 'east_salon' || exhibit.roomId === 'west_vault'
+          ? 'basalt'
+          : exhibit.roomId === 'courtyard'
+          ? 'limestone'
+          : 'travertine';
+
+      const isGroundMonument =
+        exhibit.id === 'art-sundial' ||
+        exhibit.id === 'art-chessboard' ||
+        exhibit.id === 'art-cairn';
+      if (!isGroundMonument) {
+        const plinth = createPlinthGroup(plinthW, plinthH, plinthD, tone, assets);
+        root.add(plinth);
+      }
+
+      if (isGlass) {
+        const vitrine = createGlassVitrineGroup(vw, vh, vd, isSoftwareGl);
+        vitrine.position.y = plinthH;
+        root.add(vitrine);
+
+        // Warm interior reliquary glow (rose-tinted for the orchid mantis bower)
+        const isOrchid = exhibit.artifactVariant === 'orchid_mantis';
+        const isBagelLump = exhibit.artifactVariant === 'bagel_lump';
+        const isStrawberry = exhibit.artifactVariant === 'strawberry_figurine';
+        const isPlaque = exhibit.artifactVariant === 'portrait_plaque';
+        const isButterfly = exhibit.artifactVariant === 'butterfly_specimen';
+        const isChalkStone = exhibit.artifactVariant === 'chalk_heart_stone';
+        const vLight = new THREE.PointLight(
+          isOrchid
+            ? 0xffb3d6
+            : isStrawberry || isPlaque || isButterfly || isChalkStone
+            ? 0xfff3e0
+            : 0xffdca3,
+          isOrchid
+            ? 4.2
+            : isButterfly
+            ? 4.9
+            : isBagelLump || isStrawberry || isPlaque || isChalkStone
+            ? 3.5
+            : 2.8,
+          isOrchid ? 4.4 : 4.0,
+          1.7
+        );
+        vLight.position.set(
+          0,
+          plinthH + vh - 0.14,
+          isOrchid
+            ? 0.12
+            : isBagelLump || isStrawberry || isPlaque || isButterfly || isChalkStone
+            ? 0.22
+            : 0
+        );
+        root.add(vLight);
+        vitrineLights.push(vLight);
+      }
+
+      const artifactHolder = new THREE.Group();
+      artifactHolder.position.y = isGroundMonument
+        ? 0
+        : isGlass
+        ? plinthH + 0.035
+        : plinthH;
+      const model = createArtifactModel(
+        exhibit.artifactVariant ?? 'guadalajara_cathedral',
+        assets
+      );
+      artifactHolder.add(model);
+      root.add(artifactHolder);
+
+      if (model.userData.rotatesSlowly) {
+        rotatingArtifacts.push(model);
+      }
+
+      // Hero open-air sculpture spotlight
+      if (!isGlass && exhibit.roomId !== 'courtyard') {
+        const heroSpot = new THREE.SpotLight(
+          0xffe2b8,
+          18,
+          9.5,
+          Math.PI / 5.5,
+          0.65,
+          1.6
+        );
+        heroSpot.position.set(0.8, plinthH + 2.8, 1.4);
+        heroSpot.target.position.set(0, plinthH + 0.45, 0);
+        root.add(heroSpot);
+        root.add(heroSpot.target);
+        wallSpotlights.push(heroSpot);
+      }
+
+      if (exhibit.id !== 'art-sundial') {
+        const margin = exhibit.id === 'art-chessboard' ? 0.02 : 0.14;
+        const cosR = Math.abs(Math.cos(exhibit.rotationY));
+        const sinR = Math.abs(Math.sin(exhibit.rotationY));
+        const halfW = (plinthW * cosR + plinthD * sinR) * 0.5 + margin;
+        const halfD = (plinthW * sinR + plinthD * cosR) * 0.5 + margin;
+        colliders.push({
+          minX: exhibit.position[0] - halfW,
+          maxX: exhibit.position[0] + halfW,
+          minZ: exhibit.position[2] - halfD,
+          maxZ: exhibit.position[2] + halfD,
+        });
+      }
+
+      const totalH =
+        exhibit.id === 'art-sundial'
+          ? 3.8
+          : exhibit.id === 'art-chessboard'
+          ? 1.05
+          : exhibit.id === 'art-cairn'
+          ? 1.25
+          : plinthH + (isGlass ? vh : 1.0);
+      const hitProxy = new THREE.Mesh(
+        new THREE.BoxGeometry(plinthW + 0.25, totalH, plinthD + 0.25),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitProxy.position.y = totalH / 2;
+      hitProxy.userData.exhibitId = exhibit.id;
+      hitProxy.layers.enable(1);
+      root.add(hitProxy);
+      clickables.push(hitProxy);
+
+      exhibitsMap.set(exhibit.id, {
+        group: root,
+        exhibit,
+        hitProxy,
+        artifactHolder,
+        plinthHeight: isGroundMonument ? 0 : plinthH,
+      });
+    }
+  });
+
+  // Subtle floor selection ring indicator
+  const hoverRingGeo = new THREE.RingGeometry(0.62, 0.72, 48);
+  hoverRingGeo.rotateX(-Math.PI / 2);
+  const hoverRingMat = new THREE.MeshBasicMaterial({
+    color: 0xd2d8df,
+    transparent: true,
+    opacity: 0.85,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const hoverRing = new THREE.Mesh(hoverRingGeo, hoverRingMat);
+  hoverRing.visible = false;
+  hoverRing.position.y = 0.025;
+  scene.add(hoverRing);
+
+  // ================= 7. DYNAMIC GOTHIC LIGHTING PRESETS =================
+  function setLightingPreset(preset: LightingPreset) {
+    if (preset === 'twilight') {
+      skyColor.setHex(0x161c26);
+      scene.background = skyColor;
+      (scene.fog as THREE.FogExp2).color.copy(skyColor);
+      (scene.fog as THREE.FogExp2).density = 0.015;
+      scene.environmentIntensity = 0.55;
+      moonKeyLight.color.setHex(0x9cb8e3);
+      moonKeyLight.intensity = 1.05;
+      moonKeyLight.position.set(18, 26, -24);
+      hemiLight.color.setHex(0x4b5e7c);
+      hemiLight.groundColor.setHex(0x181513);
+      hemiLight.intensity = 0.36;
+      rotundaCoreLight.intensity = 11;
+      eastSalonCoreLight.intensity = 9.5;
+      westVaultCoreLight.intensity = 8.5;
+      wallSpotlights.forEach((s) => (s.intensity = 14));
+      vitrineLights.forEach((v) => (v.intensity = 2.8));
+      lanternLights.forEach((l) => (l.intensity = 4.5));
+    } else if (preset === 'candlelit') {
+      skyColor.setHex(0x120e12);
+      scene.background = skyColor;
+      (scene.fog as THREE.FogExp2).color.copy(skyColor);
+      (scene.fog as THREE.FogExp2).density = 0.018;
+      scene.environmentIntensity = 0.42;
+      moonKeyLight.color.setHex(0x7c8cb8);
+      moonKeyLight.intensity = 0.55;
+      moonKeyLight.position.set(-22, 18, -24);
+      hemiLight.color.setHex(0x362a35);
+      hemiLight.groundColor.setHex(0x120d0a);
+      hemiLight.intensity = 0.24;
+      rotundaCoreLight.intensity = 8.5;
+      eastSalonCoreLight.intensity = 7.5;
+      westVaultCoreLight.intensity = 7;
+      wallSpotlights.forEach((s) => (s.intensity = 16.5));
+      vitrineLights.forEach((v) => (v.intensity = 3.4));
+      lanternLights.forEach((l) => (l.intensity = 6.2));
+    } else {
+      // Moody Gothic Overcast Dusk
+      skyColor.setHex(0x3d4652);
+      scene.background = skyColor;
+      (scene.fog as THREE.FogExp2).color.copy(skyColor);
+      (scene.fog as THREE.FogExp2).density = 0.012;
+      scene.environmentIntensity = 0.78;
+      moonKeyLight.color.setHex(0xd4dce8);
+      moonKeyLight.intensity = 1.45;
+      moonKeyLight.position.set(16, 28, -20);
+      hemiLight.color.setHex(0x78879a);
+      hemiLight.groundColor.setHex(0x2d2925);
+      hemiLight.intensity = 0.52;
+      rotundaCoreLight.intensity = 13;
+      eastSalonCoreLight.intensity = 11.5;
+      westVaultCoreLight.intensity = 10;
+      wallSpotlights.forEach((s) => (s.intensity = 13));
+      vitrineLights.forEach((v) => (v.intensity = 2.6));
+      lanternLights.forEach((l) => (l.intensity = 3.2));
+    }
+  }
+
+  async function updateArtworkImage(id: string, imageUrl?: string) {
+    const handle = exhibitsMap.get(id);
+    if (!handle || !handle.artworkHandle) return;
+    const { canvasMaterial } = handle.artworkHandle;
+
+    if (imageUrl) {
+      if (
+        canvasMaterial.userData.loadedImageUrl === imageUrl ||
+        canvasMaterial.userData.targetImageUrl === imageUrl
+      ) {
+        handle.exhibit.customImageUrl = imageUrl;
+        handle.exhibit.isPlaceholder = false;
+        return;
+      }
+      canvasMaterial.userData.targetImageUrl = imageUrl;
+      const tex = await loadCustomImageTexture(imageUrl, maxAnisotropy);
+      if (canvasMaterial.userData.targetImageUrl !== imageUrl) {
+        tex.dispose();
+        return;
+      }
+      const oldMap = canvasMaterial.map;
+      canvasMaterial.map = tex;
+      canvasMaterial.needsUpdate = true;
+      canvasMaterial.userData.loadedImageUrl = imageUrl;
+      handle.exhibit.customImageUrl = imageUrl;
+      handle.exhibit.isPlaceholder = false;
+      if (oldMap && oldMap !== tex) {
+        oldMap.dispose();
+      }
+    } else {
+      canvasMaterial.userData.targetImageUrl = '';
+      canvasMaterial.userData.loadedImageUrl = '';
+      const [w, h] = handle.exhibit.artworkSize ?? [2.0, 1.5];
+      const tex = createPlaceholderPaintingTexture(
+        handle.exhibit.placeholderMotif ?? 0,
+        handle.exhibit.title,
+        handle.exhibit.accessionNumber,
+        w / h,
+        maxAnisotropy
+      );
+      const oldMap = canvasMaterial.map;
+      canvasMaterial.map = tex;
+      canvasMaterial.needsUpdate = true;
+      handle.exhibit.customImageUrl = undefined;
+      handle.exhibit.isPlaceholder = true;
+      if (oldMap && oldMap !== tex) {
+        oldMap.dispose();
+      }
+    }
+  }
+
+  function swapArtifactVariant(id: string, variant: ArtifactVariant) {
+    const handle = exhibitsMap.get(id);
+    if (!handle || !handle.artifactHolder) return;
+
+    while (handle.artifactHolder.children.length > 0) {
+      const child = handle.artifactHolder.children[0];
+      const rotIdx = rotatingArtifacts.indexOf(child);
+      if (rotIdx !== -1) rotatingArtifacts.splice(rotIdx, 1);
+      handle.artifactHolder.remove(child);
+    }
+
+    const nextModel = createArtifactModel(variant, assets);
+    handle.artifactHolder.add(nextModel);
+    handle.exhibit.artifactVariant = variant;
+    if (nextModel.userData.rotatesSlowly) {
+      rotatingArtifacts.push(nextModel);
+    }
+  }
+
+  function setHoveredExhibit(id: string | null) {
+    if (!id) {
+      hoverRing.visible = false;
+      return;
+    }
+    const handle = exhibitsMap.get(id);
+    if (!handle || handle.exhibit.kind === 'painting') {
+      hoverRing.visible = false;
+      return;
+    }
+    hoverRing.position.set(
+      handle.exhibit.position[0],
+      handle.exhibit.position[1] + 0.025,
+      handle.exhibit.position[2]
+    );
+    const scale =
+      handle.exhibit.id === 'art-sundial'
+        ? 1.85
+        : handle.exhibit.id === 'art-chessboard'
+        ? 3.65
+        : handle.exhibit.id === 'art-cairn'
+        ? 1.88
+        : handle.exhibit.plinthSize
+        ? Math.max(
+            handle.exhibit.plinthSize[0],
+            handle.exhibit.plinthSize[2]
+          ) * 0.72
+        : 1.0;
+    hoverRing.scale.setScalar(scale);
+    hoverRing.visible = true;
+  }
+
+  function dispose() {
+    envTex.dispose();
+    contactShadowTex.dispose();
+    scene.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        const mats = Array.isArray(mesh.material)
+          ? mesh.material
+          : [mesh.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          const std = m as THREE.MeshStandardMaterial;
+          std.map?.dispose();
+          std.bumpMap?.dispose();
+          std.roughnessMap?.dispose();
+          m.dispose();
+        });
+      }
+    });
+  }
+
+  return {
+    scene,
+    exhibitsMap,
+    clickables,
+    colliders,
+    rotatingArtifacts,
+    waterUniforms,
+    setLightingPreset,
+    updateArtworkImage,
+    swapArtifactVariant,
+    setHoveredExhibit,
+    dispose,
+  };
+}
