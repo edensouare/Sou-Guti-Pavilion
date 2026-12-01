@@ -29,6 +29,7 @@ const VALID_VARIANTS = new Set<ArtifactVariant>([
   'frog_seats',
   'demie_poupee',
   'chessboard',
+  'xenomorph',
 ]);
 
 interface SavedExhibitPatch {
@@ -57,6 +58,12 @@ function loadSavedExhibits(): ExhibitItem[] {
         patch.artifactVariant && VALID_VARIANTS.has(patch.artifactVariant)
           ? patch.artifactVariant
           : item.artifactVariant;
+      if (
+        item.id === 'glass-porcelain' &&
+        patch.artifactVariant === 'orchid_mantis'
+      ) {
+        return item;
+      }
       if (
         item.kind === 'painting' &&
         item.customImageUrl?.startsWith('/assets/')
@@ -353,9 +360,13 @@ export default function App() {
             isPlaceholder: false,
             referenceImageUrl: isChess
               ? '/assets/images/IMG_2795_e95a36e2.jpeg'
+              : variant === 'xenomorph'
+              ? undefined
               : item.referenceImageUrl,
             referenceImageRightUrl: isChess
               ? '/assets/images/DSCF9297_84920fec.JPG'
+              : variant === 'xenomorph'
+              ? undefined
               : item.referenceImageRightUrl,
           };
         });

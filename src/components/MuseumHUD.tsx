@@ -57,6 +57,7 @@ const ARTIFACT_OPTIONS: Array<{ value: ArtifactVariant; label: string }> = [
   { value: 'sundial_spire', label: 'Sundial Spire' },
   { value: 'demie_poupee', label: 'La Demie-Poupée' },
   { value: 'chessboard', label: 'Staunton Chessboard' },
+  { value: 'xenomorph', label: 'Xenomorph Drone' },
 ];
 
 const EXHIBIT_REFERENCE_FALLBACKS: Record<
@@ -71,11 +72,17 @@ const EXHIBIT_REFERENCE_FALLBACKS: Record<
     left: '/assets/images/IMG_2795_e95a36e2.jpeg',
     right: '/assets/images/DSCF9297_84920fec.JPG',
   },
-  'art-mantis': {
+  'art-astrolabe': {
     left: '/assets/images/IMG_0058_4490604d.JPG',
   },
-  orchid_mantis: {
+  guadalajara_cathedral: {
     left: '/assets/images/IMG_0058_4490604d.JPG',
+  },
+  'glass-amphora': {
+    left: '/assets/images/Bazaart_B0A47770-F938-46E1-B90A-AAB41BDFA87E_0356a9f9.JPEG',
+  },
+  orchid_mantis: {
+    left: '/assets/images/Bazaart_B0A47770-F938-46E1-B90A-AAB41BDFA87E_0356a9f9.JPEG',
   },
   'glass-astrolabe': {
     left: '/assets/images/Bazaart_B0A47770-F938-46E1-B90A-AAB41BDFA87E_0356a9f9.JPEG',
@@ -97,10 +104,6 @@ const EXHIBIT_REFERENCE_FALLBACKS: Record<
   },
   portrait_plaque: {
     left: '/assets/images/IMG_1340_1a1d9369.JPG',
-  },
-  'glass-porcelain': {
-    left: '/assets/images/IMG_4019_ac1d93a5.JPEG',
-    right: '/assets/images/IMG_6674_b1f78a08.jpeg',
   },
   butterfly_specimen: {
     left: '/assets/images/IMG_4019_ac1d93a5.JPEG',

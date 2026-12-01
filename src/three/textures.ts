@@ -1894,3 +1894,4 @@ export function loadCustomImageTexture(
     img.src = imageUrl;
   });
 }
+

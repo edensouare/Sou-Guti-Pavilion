@@ -18,6 +18,7 @@ const VALID_VARIANTS = new Set([
   'strawberry_figurine',
   'mobius',
   'geode',
+  'chalk_heart_stone',
   'butterfly_specimen',
   'portrait_plaque',
   'stele',
@@ -26,6 +27,7 @@ const VALID_VARIANTS = new Set([
   'frog_seats',
   'demie_poupee',
   'chessboard',
+  'xenomorph',
 ]);
 
 interface StoredExhibitPatch {

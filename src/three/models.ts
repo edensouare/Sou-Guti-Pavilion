@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ArtifactVariant, ExhibitItem } from '../types/museum';
 import {
   createBagelLumpFurBumpTexture,
@@ -25,6 +27,55 @@ export interface SharedModelAssets {
   contactShadowTex: THREE.CanvasTexture;
   maxAnisotropy: number;
   isSoftwareGl: boolean;
+}
+
+const XENOMORPH_GLB_URL = '/assets/vault/alien_vs_predator_2004_-_alien_drone_model.glb';
+let xenomorphTemplatePromise: Promise<THREE.Group> | null = null;
+
+function loadXenomorphDroneTemplate(maxAnisotropy: number): Promise<THREE.Group> {
+  if (!xenomorphTemplatePromise) {
+    const loader = new GLTFLoader();
+    xenomorphTemplatePromise = loader.loadAsync(XENOMORPH_GLB_URL).then((gltf) => {
+      const root = gltf.scene;
+      const maxAniso = Math.min(8, Math.max(1, maxAnisotropy));
+      root.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.frustumCulled = false;
+
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          mats.forEach((mat) => {
+            if (!mat) return;
+            const pbr = mat as THREE.MeshPhysicalMaterial;
+            if ('envMapIntensity' in pbr) {
+              pbr.envMapIntensity = 1.25;
+            }
+            const texKeys = [
+              'map',
+              'normalMap',
+              'roughnessMap',
+              'metalnessMap',
+              'aoMap',
+              'specularIntensityMap',
+              'specularColorMap',
+            ] as const;
+            texKeys.forEach((key) => {
+              const tex = pbr[key] as THREE.Texture | null | undefined;
+              if (tex) {
+                tex.anisotropy = maxAniso;
+                tex.needsUpdate = true;
+              }
+            });
+            mat.needsUpdate = true;
+          });
+        }
+      });
+      return root;
+    });
+  }
+  return xenomorphTemplatePromise;
 }
 
 export function addContactShadow(
@@ -2495,6 +2546,8 @@ export function createArtifactModel(
       pebbleChip.castShadow = true;
       group.add(pebbleChip);
 
+      group.scale.setScalar(1.3);
+
       break;
     }
 
@@ -4860,6 +4913,53 @@ export function createArtifactModel(
 
       break;
     }
+
+    case 'xenomorph': {
+      addContactShadow(group, assets.contactShadowTex, 0.56, 0.72, 0.008);
+
+      loadXenomorphDroneTemplate(assets.maxAnisotropy)
+        .then((template) => {
+          if (group.userData.disposed) return;
+
+          const clone = SkeletonUtils.clone(template) as THREE.Group;
+          clone.updateMatrixWorld(true);
+          clone.traverse((obj) => {
+            if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+              const skinned = obj as THREE.SkinnedMesh;
+              skinned.skeleton?.update();
+              skinned.frustumCulled = false;
+              skinned.castShadow = true;
+              skinned.receiveShadow = true;
+            } else if ((obj as THREE.Mesh).isMesh) {
+              obj.frustumCulled = false;
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+          });
+
+          // Measure full upright standing height and ground soles flush at y = 0
+          const box = new THREE.Box3().setFromObject(clone);
+          const rawHeight = Math.max(0.01, box.max.y - box.min.y);
+          const targetHeight = 2.15;
+          const uniformScale = targetHeight / rawHeight;
+
+          clone.scale.setScalar(uniformScale);
+          clone.updateMatrixWorld(true);
+
+          const scaledBox = new THREE.Box3().setFromObject(clone);
+          const centerX = (scaledBox.min.x + scaledBox.max.x) * 0.5;
+          // Shift slightly forward on the basalt plinth so the standing feet sit centered while the long tail sweeps rearward
+          clone.position.set(-centerX, -scaledBox.min.y, 0.18);
+
+          group.add(clone);
+        })
+        .catch((err) => {
+          console.error('Failed to load Xenomorph GLB model:', err);
+        });
+
+      break;
+      break;
+    }
   }
 
   return group;
@@ -5012,27 +5112,159 @@ export function createWallArtworkGroup(
     roughness: 0.25,
   });
   const barLen = Math.min(1.25, w * 0.58);
+  const barY = exhibit.easelDisplay
+    ? h / 2 + frameThickness + 0.08
+    : h / 2 + frameThickness + 0.16;
   const bar = new THREE.Mesh(
     new THREE.CylinderGeometry(0.018, 0.018, barLen, 12),
     lightHardwareMat
   );
   bar.rotation.z = Math.PI / 2;
-  bar.position.set(0, h / 2 + frameThickness + 0.16, 0.28);
+  bar.position.set(0, barY, 0.28);
   group.add(bar);
 
   const bulbStrip = new THREE.Mesh(
     new THREE.BoxGeometry(barLen * 0.86, 0.01, 0.014),
     new THREE.MeshBasicMaterial({ color: 0xffe4b5 })
   );
-  bulbStrip.position.set(0, h / 2 + frameThickness + 0.145, 0.275);
+  bulbStrip.position.set(0, barY - 0.015, 0.275);
   group.add(bulbStrip);
 
   const arm = new THREE.Mesh(
     new THREE.BoxGeometry(0.022, 0.022, 0.26),
     lightHardwareMat
   );
-  arm.position.set(0, h / 2 + frameThickness + 0.16, 0.14);
+  arm.position.set(0, barY, 0.14);
   group.add(arm);
+
+  if (exhibit.easelDisplay) {
+    const stemH = barY - (h / 2 + frameThickness * 0.5);
+    const stem = new THREE.Mesh(
+      new THREE.BoxGeometry(0.022, stemH, 0.022),
+      lightHardwareMat
+    );
+    stem.position.set(0, h / 2 + frameThickness * 0.5 + stemH * 0.5, 0.02);
+    group.add(stem);
+
+    // Finished solid backing panel behind frame
+    const backBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(w + frameThickness * 1.6, h + frameThickness * 1.6, 0.024),
+      frameMat
+    );
+    backBoard.position.set(0, 0, -0.008);
+    backBoard.castShadow = true;
+    backBoard.receiveShadow = true;
+    group.add(backBoard);
+
+    // Freestanding gallery easel & matte basalt floor plinth (down to local y = -position[1])
+    const floorY = -exhibit.position[1];
+    const basaltMat = new THREE.MeshStandardMaterial({
+      color: 0x1b1a1c,
+      roughness: 0.78,
+      metalness: 0.08,
+    });
+    const baseW = w * 0.96;
+    const baseH = 0.16;
+    const baseD = 0.88;
+
+    addContactShadow(group, assets.contactShadowTex, baseW * 0.56, 0.52, floorY + 0.006);
+
+    const basePlinth = new THREE.Mesh(
+      new THREE.BoxGeometry(baseW, baseH, baseD),
+      basaltMat
+    );
+    basePlinth.position.set(0, floorY + baseH * 0.5, -0.14);
+    basePlinth.castShadow = true;
+    basePlinth.receiveShadow = true;
+    group.add(basePlinth);
+
+    const baseTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(baseW + 0.03, 0.024, baseD + 0.03),
+      giltTrimMat
+    );
+    baseTrim.position.set(0, floorY + baseH + 0.008, -0.14);
+    group.add(baseTrim);
+
+    // Sculpted walnut picture ledge supporting the bottom of the frame
+    const ledgeY = -h / 2 - frameThickness - 0.028;
+    const ledge = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.16, 0.056, 0.16),
+      frameMat
+    );
+    ledge.position.set(0, ledgeY, 0.025);
+    ledge.castShadow = true;
+    ledge.receiveShadow = true;
+    group.add(ledge);
+
+    // Twin front easel masts rising from basalt plinth up behind the canvas
+    const plinthTopY = floorY + baseH + 0.016;
+    const mastTopY = h * 0.34;
+    const mastH = mastTopY - plinthTopY;
+    [-1, 1].forEach((side) => {
+      const mx = side * w * 0.32;
+      const mast = new THREE.Mesh(
+        new THREE.BoxGeometry(0.068, mastH, 0.072),
+        frameMat
+      );
+      mast.position.set(mx, plinthTopY + mastH * 0.5, -0.055);
+      mast.castShadow = true;
+      mast.receiveShadow = true;
+      group.add(mast);
+
+      // Brass L-bracket cradling the lower frame ledge
+      const bracket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.08, 0.055),
+        giltTrimMat
+      );
+      bracket.position.set(mx, ledgeY + 0.045, 0.085);
+      group.add(bracket);
+
+      // Rear angled A-frame strut anchored to the back of the basalt plinth
+      const strutTop = new THREE.Vector3(mx, 0.18, -0.07);
+      const strutBot = new THREE.Vector3(mx, plinthTopY, -0.49);
+      const sDir = new THREE.Vector3().subVectors(strutTop, strutBot);
+      const strut = new THREE.Mesh(
+        new THREE.BoxGeometry(0.056, sDir.length(), 0.056),
+        frameMat
+      );
+      strut.position.copy(strutBot).addScaledVector(sDir, 0.5);
+      strut.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        sDir.clone().normalize()
+      );
+      strut.castShadow = true;
+      group.add(strut);
+    });
+
+    // Horizontal rear stabilizer beam
+    const crossBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.72, 0.065, 0.058),
+      frameMat
+    );
+    crossBeam.position.set(0, 0.16, -0.07);
+    crossBeam.castShadow = true;
+    group.add(crossBeam);
+
+    // Brass accession plaque mounted centered on the front face of the basalt plinth
+    const plaque = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.11, 0.014),
+      giltTrimMat
+    );
+    plaque.position.set(0, floorY + 0.085, 0.305);
+    group.add(plaque);
+
+    const proxyH = Math.max(h + 0.25, exhibit.position[1] + h / 2 + 0.2);
+    const hitProxy = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.25, proxyH, 0.95),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    hitProxy.position.set(0, floorY + proxyH * 0.5, -0.08);
+    hitProxy.userData.exhibitId = exhibit.id;
+    hitProxy.layers.enable(1);
+    group.add(hitProxy);
+
+    return { group, canvasMesh, canvasMaterial, hitProxy };
+  }
 
   // Brass wall accession plaque
   const plaque = new THREE.Mesh(

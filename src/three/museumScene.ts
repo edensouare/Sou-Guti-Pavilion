@@ -878,20 +878,37 @@ export function buildMuseumWorld(
 
       // Dedicated museum gallery spotlight aimed directly at the painting canvas!
       const spot = new THREE.SpotLight(
-        0xffdfb3,
-        14,
+        exhibit.easelDisplay ? 0xfff0dc : 0xffdfb3,
+        exhibit.easelDisplay ? 17 : 14,
         8.5,
         Math.PI / 5.2,
         0.72,
         1.75
       );
-      const [, artH] = exhibit.artworkSize ?? [2.0, 1.5];
+      const [artW, artH] = exhibit.artworkSize ?? [2.0, 1.5];
       // Positioned in local painting frame space (+Z is in front of wall)
-      spot.position.set(0, artH * 0.65 + 1.15, 1.65);
+      spot.position.set(0, artH * 0.65 + 1.15, exhibit.easelDisplay ? 1.85 : 1.65);
       spot.target.position.set(0, -0.05, 0.04);
       root.add(spot);
       root.add(spot.target);
       wallSpotlights.push(spot);
+
+      if (exhibit.easelDisplay) {
+        const cosR = Math.abs(Math.cos(exhibit.rotationY));
+        const sinR = Math.abs(Math.sin(exhibit.rotationY));
+        const baseW = artW * 0.96;
+        const baseD = 0.88;
+        const halfW = (baseW * cosR + baseD * sinR) * 0.5 + 0.14;
+        const halfD = (baseW * sinR + baseD * cosR) * 0.5 + 0.14;
+        const cx = exhibit.position[0] - Math.sin(exhibit.rotationY) * -0.14;
+        const cz = exhibit.position[2] - Math.cos(exhibit.rotationY) * -0.14;
+        colliders.push({
+          minX: cx - halfW,
+          maxX: cx + halfW,
+          minZ: cz - halfD,
+          maxZ: cz + halfD,
+        });
+      }
 
       exhibitsMap.set(exhibit.id, {
         group: root,
@@ -998,19 +1015,45 @@ export function buildMuseumWorld(
 
       // Hero open-air sculpture spotlight
       if (!isGlass && exhibit.roomId !== 'courtyard') {
+        const isXenomorph = exhibit.artifactVariant === 'xenomorph';
         const heroSpot = new THREE.SpotLight(
-          0xffe2b8,
-          18,
+          isXenomorph ? 0xd8e2f0 : 0xffe2b8,
+          isXenomorph ? 24 : 18,
           9.5,
-          Math.PI / 5.5,
+          Math.PI / 5.2,
           0.65,
           1.6
         );
-        heroSpot.position.set(0.8, plinthH + 2.8, 1.4);
-        heroSpot.target.position.set(0, plinthH + 0.45, 0);
+        heroSpot.position.set(
+          isXenomorph ? 1.65 : 0.8,
+          plinthH + (isXenomorph ? 3.55 : 2.8),
+          isXenomorph ? 1.85 : 1.4
+        );
+        heroSpot.target.position.set(
+          0,
+          plinthH + (isXenomorph ? 1.25 : 0.45),
+          0
+        );
         root.add(heroSpot);
         root.add(heroSpot.target);
         wallSpotlights.push(heroSpot);
+
+        if (isXenomorph) {
+          // Cool steel rim highlight from opposite flank to accentuate ribbed carapace & tail
+          const rimSpot = new THREE.SpotLight(
+            0xc7d7ea,
+            18,
+            8.5,
+            Math.PI / 4.5,
+            0.75,
+            1.6
+          );
+          rimSpot.position.set(-1.6, plinthH + 3.25, -1.4);
+          rimSpot.target.position.set(0, plinthH + 1.25, 0);
+          root.add(rimSpot);
+          root.add(rimSpot.target);
+          wallSpotlights.push(rimSpot);
+        }
       }
 
       if (exhibit.id !== 'art-sundial') {
@@ -1034,6 +1077,8 @@ export function buildMuseumWorld(
           ? 1.05
           : exhibit.id === 'art-cairn'
           ? 1.25
+          : exhibit.artifactVariant === 'xenomorph'
+          ? plinthH + 2.25
           : plinthH + (isGlass ? vh : 1.0);
       const hitProxy = new THREE.Mesh(
         new THREE.BoxGeometry(plinthW + 0.25, totalH, plinthD + 0.25),
@@ -1187,6 +1232,7 @@ export function buildMuseumWorld(
 
     while (handle.artifactHolder.children.length > 0) {
       const child = handle.artifactHolder.children[0];
+      child.userData.disposed = true;
       const rotIdx = rotatingArtifacts.indexOf(child);
       if (rotIdx !== -1) rotatingArtifacts.splice(rotIdx, 1);
       handle.artifactHolder.remove(child);
