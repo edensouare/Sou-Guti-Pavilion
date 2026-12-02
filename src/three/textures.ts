@@ -1895,3 +1895,436 @@ export function loadCustomImageTexture(
   });
 }
 
+export function createAcousticWallTextures(maxAnisotropy: number) {
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = 512;
+  colorCanvas.height = 512;
+  const cCtx = colorCanvas.getContext('2d')!;
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = 512;
+  bumpCanvas.height = 512;
+  const bCtx = bumpCanvas.getContext('2d')!;
+  const rand = mulberry32(419);
+
+  cCtx.fillStyle = '#15161a';
+  cCtx.fillRect(0, 0, 512, 512);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, 512, 512);
+
+  // Subtle ribbed charcoal felt acoustic panels with fine weave
+  const slatCount = 16;
+  const slatW = 512 / slatCount;
+  for (let i = 0; i < slatCount; i++) {
+    const x = i * slatW;
+    const toneShift = (rand() - 0.5) * 8;
+    const base = Math.round(23 + toneShift);
+    cCtx.fillStyle = `rgb(${base}, ${base + 1}, ${base + 4})`;
+    cCtx.fillRect(x + 2, 0, slatW - 4, 512);
+    cCtx.fillStyle = '#0c0d10';
+    cCtx.fillRect(x, 0, 2, 512);
+
+    bCtx.fillStyle = '#9c9c9c';
+    bCtx.fillRect(x + 2, 0, slatW - 4, 512);
+    bCtx.fillStyle = '#484848';
+    bCtx.fillRect(x, 0, 2, 512);
+  }
+
+  for (let i = 0; i < 4200; i++) {
+    const gx = rand() * 512;
+    const gy = rand() * 512;
+    const alpha = 0.03 + rand() * 0.04;
+    cCtx.fillStyle = rand() > 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
+    cCtx.fillRect(gx, gy, 1.5, 1.5);
+  }
+
+  return {
+    map: configureColorTexture(colorCanvas, maxAnisotropy, 3, 2),
+    bumpMap: configureDataTexture(bumpCanvas, maxAnisotropy, 3, 2),
+  };
+}
+
+export function createGothicRugTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 512;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const rand = mulberry32(811);
+
+  // Deep oxblood crimson wool base
+  ctx.fillStyle = '#331218';
+  ctx.fillRect(0, 0, w, h);
+
+  // Nested Gothic border frames in obsidian & muted gilt
+  ctx.strokeStyle = '#180c0f';
+  ctx.lineWidth = 28;
+  ctx.strokeRect(22, 22, w - 44, h - 44);
+
+  ctx.strokeStyle = 'rgba(176, 140, 82, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(42, 42, w - 84, h - 84);
+  ctx.strokeRect(56, 56, w - 112, h - 112);
+
+  // Subtle geometric diamond lattice across center field
+  ctx.strokeStyle = 'rgba(20, 10, 12, 0.35)';
+  ctx.lineWidth = 2;
+  for (let x = 72; x <= w - 72; x += 36) {
+    for (let y = 72; y <= h - 72; y += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, y - 14);
+      ctx.lineTo(x + 14, y);
+      ctx.lineTo(x, y + 14);
+      ctx.lineTo(x - 14, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+
+  // Fine woven wool noise
+  for (let i = 0; i < 6000; i++) {
+    const px = rand() * w;
+    const py = rand() * h;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,220,210,0.04)' : 'rgba(0,0,0,0.12)';
+    ctx.fillRect(px, py, 2, 1.5);
+  }
+
+  return configureColorTexture(canvas, maxAnisotropy);
+}
+
+export function createBlackMuseumRugTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 512;
+  const h = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+  const rand = mulberry32(927);
+
+  // Deep matte obsidian-black wool base
+  ctx.fillStyle = '#09090b';
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle tonal charcoal border framing
+  ctx.strokeStyle = '#121215';
+  ctx.lineWidth = 26;
+  ctx.strokeRect(22, 22, w - 44, h - 44);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.055)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(42, 42, w - 84, h - 84);
+  ctx.strokeRect(54, 54, w - 108, h - 108);
+
+  // Fine dark woven wool grain
+  for (let i = 0; i < 6500; i++) {
+    const px = rand() * w;
+    const py = rand() * h;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.22)';
+    ctx.fillRect(px, py, 2, 1.5);
+  }
+
+  return configureColorTexture(canvas, maxAnisotropy);
+}
+
+export function createMediaScreenStandbyTexture(maxAnisotropy: number): THREE.CanvasTexture {
+  const w = 720;
+  const h = 1280;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d')!;
+
+  // Deep nocturnal obsidian & warm sepia-gold radial backdrop
+  const grad = ctx.createRadialGradient(w / 2, h / 2, 24, w / 2, h / 2, h * 0.56);
+  grad.addColorStop(0, '#1e1918');
+  grad.addColorStop(0.55, '#121011');
+  grad.addColorStop(1, '#090809');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Fine Gothic double hairline inner border
+  ctx.strokeStyle = 'rgba(196, 160, 100, 0.28)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, w - 56, h - 56);
+  ctx.strokeStyle = 'rgba(196, 160, 100, 0.14)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(40, 40, w - 80, h - 80);
+
+  // Ornamental corner Gothic brackets
+  ctx.strokeStyle = 'rgba(216, 182, 122, 0.55)';
+  ctx.lineWidth = 2.5;
+  const m = 40;
+  const arm = 34;
+  const corners = [
+    [m, m, 1, 1],
+    [w - m, m, -1, 1],
+    [m, h - m, 1, -1],
+    [w - m, h - m, -1, -1],
+  ];
+  corners.forEach(([cx, cy, dx, dy]) => {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * arm, cy);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx, cy + dy * arm);
+    ctx.stroke();
+  });
+
+  // Central play emblem
+  const r = 48;
+  ctx.beginPath();
+  ctx.arc(w / 2, h / 2 - 42, r, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(22, 18, 17, 0.9)';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(216, 182, 122, 0.72)';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 12, h / 2 - 60);
+  ctx.lineTo(w / 2 + 22, h / 2 - 42);
+  ctx.lineTo(w / 2 - 12, h / 2 - 24);
+  ctx.closePath();
+  ctx.fillStyle = '#e8d7b6';
+  ctx.fill();
+
+  // Editorial serif standby copy
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ede5d8';
+  ctx.font = '600 28px Georgia, serif';
+  ctx.fillText('Screening Room', w / 2, h / 2 + 52);
+
+  ctx.fillStyle = 'rgba(218, 208, 194, 0.76)';
+  ctx.font = '400 17px sans-serif';
+  ctx.fillText('Click screen to upload a video', w / 2, h / 2 + 88);
+
+  ctx.fillStyle = 'rgba(216, 182, 122, 0.62)';
+  ctx.font = '500 13px monospace';
+  ctx.fillText('9 : 16 GALLERY PROJECTION · STANDBY', w / 2, h - 68);
+
+  return configureColorTexture(canvas, maxAnisotropy);
+}
+
+export function createMottledTreeBarkTextures(maxAnisotropy: number) {
+  const w = 256;
+  const h = 512;
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = w;
+  colorCanvas.height = h;
+  const ctx = colorCanvas.getContext('2d')!;
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = w;
+  bumpCanvas.height = h;
+  const bCtx = bumpCanvas.getContext('2d')!;
+
+  const rand = mulberry32(4173);
+
+  // Warm weathered grey-brown base matching the mottled bark strip in tree_low_poly_lowpoly.glb
+  ctx.fillStyle = '#53473e';
+  ctx.fillRect(0, 0, w, h);
+  bCtx.fillStyle = '#707070';
+  bCtx.fillRect(0, 0, w, h);
+
+  // Vertical bark ridges and pale lichen mottling
+  for (let i = 0; i < 420; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const rw = 4 + rand() * 14;
+    const rh = 24 + rand() * 78;
+    const tone = rand();
+    if (tone < 0.36) {
+      ctx.fillStyle = `rgba(142, 131, 118, ${0.18 + rand() * 0.24})`;
+      bCtx.fillStyle = `rgba(210, 210, 210, ${0.15 + rand() * 0.2})`;
+    } else if (tone < 0.7) {
+      ctx.fillStyle = `rgba(98, 83, 70, ${0.22 + rand() * 0.28})`;
+      bCtx.fillStyle = `rgba(150, 150, 150, ${0.15 + rand() * 0.2})`;
+    } else {
+      ctx.fillStyle = `rgba(38, 30, 25, ${0.28 + rand() * 0.34})`;
+      bCtx.fillStyle = `rgba(35, 35, 35, ${0.24 + rand() * 0.28})`;
+    }
+    ctx.beginPath();
+    ctx.ellipse(x, y, rw * 0.5, rh * 0.5, (rand() - 0.5) * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    bCtx.beginPath();
+    bCtx.ellipse(x, y, rw * 0.5, rh * 0.5, (rand() - 0.5) * 0.14, 0, Math.PI * 2);
+    bCtx.fill();
+  }
+
+  // Fine vertical bark fissures
+  for (let i = 0; i < 160; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const len = 30 + rand() * 90;
+    ctx.strokeStyle = `rgba(28, 22, 18, ${0.35 + rand() * 0.3})`;
+    ctx.lineWidth = 1 + rand() * 2.2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + (rand() - 0.5) * 7, y + len * 0.5, x + (rand() - 0.5) * 5, y + len);
+    ctx.stroke();
+
+    bCtx.strokeStyle = 'rgba(18, 18, 18, 0.5)';
+    bCtx.lineWidth = ctx.lineWidth;
+    bCtx.beginPath();
+    bCtx.moveTo(x, y);
+    bCtx.quadraticCurveTo(x + (rand() - 0.5) * 7, y + len * 0.5, x + (rand() - 0.5) * 5, y + len);
+    bCtx.stroke();
+  }
+
+  return {
+    map: configureColorTexture(colorCanvas, maxAnisotropy, 1, 3),
+    bumpMap: configureDataTexture(bumpCanvas, maxAnisotropy, 1, 3),
+  };
+}
+
+export type TreeSprigTone = 'woodland' | 'willow' | 'plum_oak' | 'evergreen';
+
+export function createTreeLeafSprigTexture(
+  tone: TreeSprigTone,
+  maxAnisotropy: number
+): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const rand = mulberry32(
+    tone === 'woodland' ? 811 : tone === 'willow' ? 823 : tone === 'plum_oak' ? 839 : 853
+  );
+
+  ctx.clearRect(0, 0, size, size);
+
+  const palettes: Record<TreeSprigTone, string[]> = {
+    woodland: ['#354f23', '#49682f', '#5d7e39', '#6f8f45', '#2a3f1b'],
+    willow: ['#3a4e3c', '#4c634d', '#5f775d', '#71896d', '#2e3f30'],
+    plum_oak: ['#384c2a', '#485d35', '#58343c', '#452830', '#2d3b22'],
+    evergreen: ['#243826', '#314b32', '#3f5c3d', '#4d6b47', '#1b2b1d'],
+  };
+  const leafColors = palettes[tone];
+
+  // Helper to paint an individual botanical leaf with midrib shading
+  const drawLeaf = (
+    lx: number,
+    ly: number,
+    angle: number,
+    len: number,
+    wid: number,
+    fill: string
+  ) => {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(angle);
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(wid, -len * 0.45, 0, -len);
+    ctx.quadraticCurveTo(-wid, -len * 0.45, 0, 0);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+
+    // Subtle sunlit upper highlight half
+    ctx.beginPath();
+    ctx.moveTo(0, -len * 0.08);
+    ctx.quadraticCurveTo(wid * 0.75, -len * 0.48, 0, -len * 0.94);
+    ctx.lineTo(0, -len * 0.08);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(220, 238, 185, 0.14)';
+    ctx.fill();
+
+    // Crisp central vein
+    ctx.strokeStyle = 'rgba(30, 38, 20, 0.35)';
+    ctx.lineWidth = Math.max(1, wid * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(0, -2);
+    ctx.lineTo(0, -len * 0.82);
+    ctx.stroke();
+
+    ctx.restore();
+  };
+
+  // Forked slender woody twigs branching upward from stem base (inspired by tree_low_poly_lowpoly.glb)
+  const twigs: Array<{ x0: number; y0: number; cx: number; cy: number; x1: number; y1: number; w: number }> = [
+    { x0: 256, y0: 492, cx: 252, cy: 360, x1: 248, y1: 118, w: 7 },
+    { x0: 253, y0: 388, cx: 196, cy: 320, x1: 108, y1: 204, w: 5 },
+    { x0: 255, y0: 344, cx: 318, cy: 274, x1: 410, y1: 176, w: 5 },
+    { x0: 251, y0: 258, cx: 194, cy: 196, x1: 136, y1: 106, w: 4 },
+    { x0: 251, y0: 232, cx: 306, cy: 174, x1: 374, y1: 94, w: 4 },
+    { x0: 174, y0: 288, cx: 120, cy: 288, x1: 68, y1: 266, w: 3 },
+    { x0: 342, y0: 242, cx: 392, cy: 254, x1: 446, y1: 244, w: 3 },
+  ];
+
+  ctx.lineCap = 'round';
+  twigs.forEach((tw) => {
+    ctx.strokeStyle = '#5c4b3c';
+    ctx.lineWidth = tw.w;
+    ctx.beginPath();
+    ctx.moveTo(tw.x0, tw.y0);
+    ctx.quadraticCurveTo(tw.cx, tw.cy, tw.x1, tw.y1);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#7c6a58';
+    ctx.lineWidth = Math.max(1, tw.w * 0.42);
+    ctx.beginPath();
+    ctx.moveTo(tw.x0 - 1, tw.y0);
+    ctx.quadraticCurveTo(tw.cx - 1, tw.cy, tw.x1 - 1, tw.y1);
+    ctx.stroke();
+  });
+
+  // Populate crisp leaf sprigs along every sub-twig while preserving open lacy negative space
+  twigs.forEach((tw, twIdx) => {
+    const steps = tone === 'evergreen' ? 12 : 9;
+    for (let s = 0; s < steps; s++) {
+      const t = 0.22 + (s / (steps - 1)) * 0.78;
+      const omt = 1 - t;
+      const px = omt * omt * tw.x0 + 2 * omt * t * tw.cx + t * t * tw.x1;
+      const py = omt * omt * tw.y0 + 2 * omt * t * tw.cy + t * t * tw.y1;
+      const dx = 2 * omt * (tw.cx - tw.x0) + 2 * t * (tw.x1 - tw.cx);
+      const dy = 2 * omt * (tw.cy - tw.y0) + 2 * t * (tw.y1 - tw.cy);
+      const baseAngle = Math.atan2(dx, -dy);
+
+      for (let side = -1; side <= 1; side += 2) {
+        const spread = (tone === 'evergreen' ? 0.55 : 0.72) + (rand() - 0.5) * 0.28;
+        const len =
+          tone === 'willow'
+            ? 56 + rand() * 24
+            : tone === 'evergreen'
+            ? 38 + rand() * 18
+            : 46 + rand() * 22;
+        const wid =
+          tone === 'willow'
+            ? 11 + rand() * 4
+            : tone === 'evergreen'
+            ? 9 + rand() * 4
+            : 17 + rand() * 6;
+        const color = leafColors[Math.floor(rand() * leafColors.length)];
+        drawLeaf(
+          px + (rand() - 0.5) * 6,
+          py + (rand() - 0.5) * 6,
+          baseAngle + side * spread,
+          len,
+          wid,
+          color
+        );
+      }
+
+      if (s === steps - 1) {
+        // Terminal tip leaves
+        const tipColor = leafColors[(twIdx + 1) % leafColors.length];
+        drawLeaf(
+          px,
+          py,
+          baseAngle + (rand() - 0.5) * 0.25,
+          tone === 'willow' ? 64 : 52,
+          tone === 'willow' ? 12 : tone === 'evergreen' ? 10 : 19,
+          tipColor
+        );
+      }
+    }
+  });
+
+  const tex = configureColorTexture(canvas, maxAnisotropy);
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+

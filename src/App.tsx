@@ -9,6 +9,7 @@ import {
   ExhibitItem,
   INITIAL_EXHIBITS,
   LightingPreset,
+  MediaPlayerState,
   NavigationMode,
   RoomId,
 } from './types/museum';
@@ -33,12 +34,8 @@ const VALID_VARIANTS = new Set<ArtifactVariant>([
 ]);
 
 interface SavedExhibitPatch {
-  title?: string;
-  artistOrOrigin?: string;
-  year?: string;
-  medium?: string;
-  description?: string;
   customImageUrl?: string;
+  customVideoUrl?: string;
   artifactVariant?: ArtifactVariant;
   isPlaceholder?: boolean;
 }
@@ -75,9 +72,9 @@ function loadSavedExhibits(): ExhibitItem[] {
       }
       return {
         ...item,
-        ...patch,
-        referenceImageUrl: item.referenceImageUrl,
-        referenceImageRightUrl: item.referenceImageRightUrl,
+        customImageUrl: patch.customImageUrl ?? item.customImageUrl,
+        customVideoUrl: patch.customVideoUrl ?? item.customVideoUrl,
+        isPlaceholder: patch.isPlaceholder ?? item.isPlaceholder,
         artifactVariant: safeVariant,
       };
     });
@@ -93,21 +90,17 @@ function persistExhibitPatch(exhibits: ExhibitItem[]) {
       const initial = INITIAL_EXHIBITS.find((i) => i.id === ex.id);
       if (!initial) return;
       if (
-        ex.title !== initial.title ||
-        ex.artistOrOrigin !== initial.artistOrOrigin ||
-        ex.year !== initial.year ||
-        ex.medium !== initial.medium ||
-        ex.description !== initial.description ||
         ex.customImageUrl !== initial.customImageUrl ||
+        ex.customVideoUrl !== initial.customVideoUrl ||
         ex.artifactVariant !== initial.artifactVariant
       ) {
+        const persistableVideoUrl =
+          ex.customVideoUrl && !ex.customVideoUrl.startsWith('blob:')
+            ? ex.customVideoUrl
+            : undefined;
         map[ex.id] = {
-          title: ex.title,
-          artistOrOrigin: ex.artistOrOrigin,
-          year: ex.year,
-          medium: ex.medium,
-          description: ex.description,
           customImageUrl: includeImages ? ex.customImageUrl : undefined,
+          customVideoUrl: persistableVideoUrl,
           artifactVariant: ex.artifactVariant,
           isPlaceholder: ex.isPlaceholder,
         };
@@ -139,7 +132,28 @@ export default function App() {
     null
   );
   const [hoveredExhibitId, setHoveredExhibitId] = useState<string | null>(null);
+  const [hoveredHeadphoneExhibitId, setHoveredHeadphoneExhibitId] = useState<
+    string | null
+  >(null);
   const [hudCollapsed, setHudCollapsed] = useState(false);
+  const [mediaUploading, setMediaUploading] = useState(false);
+  const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
+  const [mediaPlayerState, setMediaPlayerState] = useState<MediaPlayerState>({
+    exhibitId: 'screen-media-main',
+    src: null,
+    fileName: null,
+    isPlaying: false,
+    isMuted: true,
+    volume: 0.26,
+    loop: true,
+    currentTime: 0,
+    duration: 0,
+    videoWidth: 0,
+    videoHeight: 0,
+    error: null,
+    activeHeadphoneExhibitId: null,
+    screens: {},
+  });
 
   // Sync any persisted custom artwork images (localStorage + IndexedDB + server) on mount
   useEffect(() => {
@@ -158,6 +172,9 @@ export default function App() {
           viewportRef.current?.updateArtworkImage(id, patch.customImageUrl).catch(() => {});
         }
         const initial = INITIAL_EXHIBITS.find((i) => i.id === id);
+        if (initial?.kind === 'media_screen' && patch.customVideoUrl) {
+          viewportRef.current?.loadMediaVideo(patch.customVideoUrl, null, true, id);
+        }
         if (
           patch.artifactVariant &&
           VALID_VARIANTS.has(patch.artifactVariant) &&
@@ -182,15 +199,17 @@ export default function App() {
           const initial = INITIAL_EXHIBITS.find((i) => i.id === item.id);
           return {
             ...item,
-            ...patch,
+            customImageUrl: patch.customImageUrl ?? item.customImageUrl,
+            customVideoUrl: patch.customVideoUrl ?? item.customVideoUrl,
             referenceImageUrl:
               initial?.referenceImageUrl ?? item.referenceImageUrl,
             referenceImageRightUrl:
               initial?.referenceImageRightUrl ?? item.referenceImageRightUrl,
             artifactVariant: safeVariant,
-            isPlaceholder: patch.customImageUrl
-              ? false
-              : patch.isPlaceholder ?? item.isPlaceholder,
+            isPlaceholder:
+              patch.customImageUrl || patch.customVideoUrl
+                ? false
+                : patch.isPlaceholder ?? item.isPlaceholder,
           };
         });
         persistExhibitPatch(next);
@@ -199,35 +218,19 @@ export default function App() {
     };
 
     (async () => {
-      // Apply baked initial exhibits & any local metadata edits immediately
+      // Apply baked initial exhibits & any local artifact/media overrides immediately
       const localPatches: Record<string, SavedExhibitPatch> = {};
       for (const ex of exhibits) {
         const initial = INITIAL_EXHIBITS.find((i) => i.id === ex.id);
         if (ex.customImageUrl) {
           vp.updateArtworkImage(ex.id, ex.customImageUrl).catch(() => {});
         }
-        if (initial) {
-          if (ex.title !== initial.title) {
-            localPatches[ex.id] = { ...(localPatches[ex.id] ?? {}), title: ex.title };
-          }
-          if (ex.artistOrOrigin !== initial.artistOrOrigin) {
-            localPatches[ex.id] = {
-              ...(localPatches[ex.id] ?? {}),
-              artistOrOrigin: ex.artistOrOrigin,
-            };
-          }
-          if (ex.year !== initial.year) {
-            localPatches[ex.id] = { ...(localPatches[ex.id] ?? {}), year: ex.year };
-          }
-          if (ex.medium !== initial.medium) {
-            localPatches[ex.id] = { ...(localPatches[ex.id] ?? {}), medium: ex.medium };
-          }
-          if (ex.description !== initial.description) {
-            localPatches[ex.id] = {
-              ...(localPatches[ex.id] ?? {}),
-              description: ex.description,
-            };
-          }
+        if (
+          ex.kind === 'media_screen' &&
+          ex.customVideoUrl &&
+          !ex.customVideoUrl.startsWith('blob:')
+        ) {
+          vp.loadMediaVideo(ex.customVideoUrl, null, true, ex.id);
         }
         if (
           ex.artifactVariant &&
@@ -321,32 +324,6 @@ export default function App() {
     [exhibits]
   );
 
-  const handleUpdateExhibitMeta = useCallback(
-    (
-      id: string,
-      patch: Partial<
-        Pick<
-          ExhibitItem,
-          'title' | 'artistOrOrigin' | 'year' | 'medium' | 'description'
-        >
-      >
-    ) => {
-      setExhibits((prev) => {
-        const next = prev.map((item) =>
-          item.id === id ? { ...item, ...patch } : item
-        );
-        persistExhibitPatch(next);
-        return next;
-      });
-      fetch('/api/exhibits/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, ...patch }),
-      }).catch(() => {});
-    },
-    []
-  );
-
   const handleSwapArtifact = useCallback(
     (id: string, variant: ArtifactVariant) => {
       viewportRef.current?.swapArtifactVariant(id, variant);
@@ -382,6 +359,121 @@ export default function App() {
     []
   );
 
+  const resolveTargetScreenId = useCallback(
+    (explicitId?: string) => {
+      if (explicitId) return explicitId;
+      const selected = exhibits.find((e) => e.id === selectedExhibitId);
+      if (selected?.kind === 'media_screen') return selected.id;
+      return mediaPlayerState.activeHeadphoneExhibitId ?? 'screen-media-main';
+    },
+    [exhibits, selectedExhibitId, mediaPlayerState.activeHeadphoneExhibitId]
+  );
+
+  const handleUploadMediaVideo = useCallback(
+    async (file: File, screenId?: string) => {
+      const targetId = resolveTargetScreenId(screenId);
+      setMediaUploadError(null);
+      setMediaUploading(true);
+      try {
+        const res = await fetch('/api/media/video', {
+          method: 'POST',
+          headers: {
+            'Content-Type': file.type || 'application/octet-stream',
+            'X-File-Name': encodeURIComponent(file.name),
+          },
+          body: file,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { url?: string; fileName?: string };
+          if (data.url) {
+            viewportRef.current?.loadMediaVideo(
+              data.url,
+              data.fileName ?? file.name,
+              true,
+              targetId
+            );
+            setExhibits((prev) => {
+              const next = prev.map((item) =>
+                item.id === targetId
+                  ? { ...item, customVideoUrl: data.url, isPlaceholder: false }
+                  : item
+              );
+              persistExhibitPatch(next);
+              return next;
+            });
+            setMediaUploading(false);
+            return;
+          }
+        }
+        const blobUrl = URL.createObjectURL(file);
+        viewportRef.current?.loadMediaVideo(blobUrl, file.name, true, targetId);
+        setExhibits((prev) =>
+          prev.map((item) =>
+            item.id === targetId
+              ? { ...item, customVideoUrl: blobUrl, isPlaceholder: false }
+              : item
+          )
+        );
+      } catch {
+        const blobUrl = URL.createObjectURL(file);
+        viewportRef.current?.loadMediaVideo(blobUrl, file.name, true, targetId);
+      } finally {
+        setMediaUploading(false);
+      }
+    },
+    [resolveTargetScreenId]
+  );
+
+  const handleLoadMediaVideoUrl = useCallback(
+    (rawUrl: string, screenId?: string) => {
+      const targetId = resolveTargetScreenId(screenId);
+      const trimmed = rawUrl.trim();
+      if (!trimmed) return;
+      setMediaUploadError(null);
+      viewportRef.current?.loadMediaVideo(trimmed, null, true, targetId);
+      setExhibits((prev) => {
+        const next = prev.map((item) =>
+          item.id === targetId
+            ? { ...item, customVideoUrl: trimmed, isPlaceholder: false }
+            : item
+        );
+        persistExhibitPatch(next);
+        return next;
+      });
+      fetch('/api/exhibits/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: targetId,
+          customVideoUrl: trimmed,
+          isPlaceholder: false,
+        }),
+      }).catch(() => {});
+    },
+    [resolveTargetScreenId]
+  );
+
+  const handleClearMediaVideo = useCallback(
+    (screenId?: string) => {
+      const targetId = resolveTargetScreenId(screenId);
+      setMediaUploadError(null);
+      viewportRef.current?.clearMediaVideo(targetId);
+      setExhibits((prev) => {
+        const next = prev.map((item) =>
+          item.id === targetId
+            ? { ...item, customVideoUrl: undefined, isPlaceholder: true }
+            : item
+        );
+        persistExhibitPatch(next);
+        return next;
+      });
+      if (targetId === 'screen-media-main') {
+        fetch('/api/media/video', { method: 'DELETE' }).catch(() => {});
+      }
+    },
+    [resolveTargetScreenId]
+  );
+
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-stone-950">
       <MuseumViewport
@@ -391,6 +483,8 @@ export default function App() {
         onSelectExhibit={handleSelectExhibit}
         onRoomDetected={setActiveRoom}
         onHoverExhibit={setHoveredExhibitId}
+        onHoverHeadphone={setHoveredHeadphoneExhibitId}
+        onMediaStateChange={setMediaPlayerState}
       />
 
       <MuseumHUD
@@ -400,14 +494,27 @@ export default function App() {
         exhibits={exhibits}
         selectedExhibitId={selectedExhibitId}
         hoveredExhibitId={hoveredExhibitId}
+        hoveredHeadphoneExhibitId={hoveredHeadphoneExhibitId}
         hudCollapsed={hudCollapsed}
+        mediaPlayerState={mediaPlayerState}
+        mediaUploading={mediaUploading}
+        mediaUploadError={mediaUploadError}
         onToggleHud={() => setHudCollapsed((v) => !v)}
         onSelectRoom={handleSelectRoom}
         onChangeNavMode={setNavigationMode}
         onChangeLighting={setLightingPreset}
         onSelectExhibit={handleSelectExhibit}
-        onUpdateExhibitMeta={handleUpdateExhibitMeta}
         onSwapArtifact={handleSwapArtifact}
+        onToggleHeadphones={(id) => viewportRef.current?.toggleHeadphones(id)}
+        onDeselectHeadphones={() => viewportRef.current?.deselectHeadphones()}
+        onUploadMediaVideo={handleUploadMediaVideo}
+        onLoadMediaVideoUrl={handleLoadMediaVideoUrl}
+        onClearMediaVideo={handleClearMediaVideo}
+        onToggleMediaPlay={(id) => viewportRef.current?.toggleMediaPlay(resolveTargetScreenId(id))}
+        onSetMediaMuted={(m, id) => viewportRef.current?.setMediaMuted(m, resolveTargetScreenId(id))}
+        onSetMediaVolume={(v, id) => viewportRef.current?.setMediaVolume(v, resolveTargetScreenId(id))}
+        onSetMediaLoop={(l, id) => viewportRef.current?.setMediaLoop(l, resolveTargetScreenId(id))}
+        onSeekMedia={(t, id) => viewportRef.current?.seekMedia(t, resolveTargetScreenId(id))}
       />
     </main>
   );

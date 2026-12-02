@@ -31,15 +31,14 @@ const VALID_VARIANTS = new Set([
 ]);
 
 interface StoredExhibitPatch {
-  title?: string;
-  artistOrOrigin?: string;
-  year?: string;
-  medium?: string;
-  description?: string;
   customImageUrl?: string;
+  customVideoUrl?: string;
   artifactVariant?: string;
   isPlaceholder?: boolean;
 }
+
+const VALID_VIDEO_EXTS = new Set(['mp4', 'webm', 'mov', 'm4v', 'ogv']);
+const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
 
 const MAX_DATA_URL_BYTES = 8 * 1024 * 1024; // 8 MB decoded limit
 
@@ -107,11 +106,6 @@ async function writeSavedMap(
   await fs.writeFile(target, JSON.stringify(map, null, 2), 'utf8');
 }
 
-function sanitizeText(val: unknown, maxLen = 600): string | undefined {
-  if (typeof val !== 'string') return undefined;
-  return val.slice(0, maxLen);
-}
-
 async function saveDataUrlImageForExhibit(
   id: string,
   dataUrl: string
@@ -156,18 +150,6 @@ async function applyPatchToSavedMap(
   const existing = saved[id] ?? {};
   const next: StoredExhibitPatch = { ...existing };
 
-  const title = sanitizeText(payload.title, 180);
-  const artistOrOrigin = sanitizeText(payload.artistOrOrigin, 180);
-  const year = sanitizeText(payload.year, 80);
-  const medium = sanitizeText(payload.medium, 240);
-  const description = sanitizeText(payload.description, 1200);
-
-  if (title !== undefined) next.title = title;
-  if (artistOrOrigin !== undefined) next.artistOrOrigin = artistOrOrigin;
-  if (year !== undefined) next.year = year;
-  if (medium !== undefined) next.medium = medium;
-  if (description !== undefined) next.description = description;
-
   if (
     typeof payload.artifactVariant === 'string' &&
     VALID_VARIANTS.has(payload.artifactVariant)
@@ -198,16 +180,122 @@ async function applyPatchToSavedMap(
     }
   }
 
+  if (typeof payload.customVideoUrl === 'string') {
+    const trimmed = payload.customVideoUrl.trim();
+    if (!trimmed) {
+      delete next.customVideoUrl;
+      next.isPlaceholder = true;
+    } else if (
+      /^\/uploads\/media-screen\.(mp4|webm|mov|m4v|ogv)(\?v=\d+)?$/i.test(
+        trimmed
+      )
+    ) {
+      const cleanName = path.basename(trimmed.split('?')[0]);
+      const checkFile = resolveInsideUploads(cleanName);
+      if (checkFile && fsSync.existsSync(checkFile)) {
+        next.customVideoUrl = trimmed;
+        next.isPlaceholder = false;
+      }
+    } else if (/^https?:\/\/\S+$/i.test(trimmed)) {
+      next.customVideoUrl = trimmed.slice(0, 1000);
+      next.isPlaceholder = false;
+    }
+  }
+
   saved[id] = next;
+}
+
+async function removeSavedMediaVideos(): Promise<void> {
+  for (const ext of VALID_VIDEO_EXTS) {
+    const target = resolveInsideUploads(`media-screen.${ext}`);
+    if (target && fsSync.existsSync(target)) {
+      await fs.unlink(target).catch(() => {});
+    }
+  }
 }
 
 async function startServer() {
   await ensureUploadsDir();
 
   const app = express();
+
+  app.post(
+    '/api/media/video',
+    express.raw({
+      type: ['video/*', 'application/octet-stream'],
+      limit: MAX_VIDEO_BYTES,
+    }),
+    async (req: Request, res: Response) => {
+      try {
+        const buf = req.body as Buffer | undefined;
+        if (!Buffer.isBuffer(buf) || buf.length === 0) {
+          res.status(400).json({ error: 'Empty video payload' });
+          return;
+        }
+        const rawNameHeader = req.headers['x-file-name'];
+        const rawName = Array.isArray(rawNameHeader)
+          ? rawNameHeader[0]
+          : rawNameHeader || 'screening.mp4';
+        const decodedName = decodeURIComponent(rawName).slice(0, 180);
+        const rawExt = path.extname(decodedName).replace('.', '').toLowerCase();
+        const contentType = String(req.headers['content-type'] ?? '').toLowerCase();
+        const mimeExt = contentType.includes('webm')
+          ? 'webm'
+          : contentType.includes('quicktime')
+          ? 'mov'
+          : contentType.includes('ogg')
+          ? 'ogv'
+          : 'mp4';
+        const ext = VALID_VIDEO_EXTS.has(rawExt) ? rawExt : mimeExt;
+
+        await ensureUploadsDir();
+        await removeSavedMediaVideos();
+
+        const destPath = resolveInsideUploads(`media-screen.${ext}`);
+        if (!destPath) {
+          res.status(400).json({ error: 'Invalid upload path' });
+          return;
+        }
+        await fs.writeFile(destPath, buf);
+
+        const publicUrl = `/uploads/media-screen.${ext}?v=${Date.now()}`;
+        const saved = await readSavedMap();
+        saved['screen-media-main'] = {
+          ...(saved['screen-media-main'] ?? {}),
+          customVideoUrl: publicUrl,
+          isPlaceholder: false,
+        };
+        await writeSavedMap(saved);
+
+        res.json({
+          ok: true,
+          url: publicUrl,
+          fileName: path.basename(decodedName) || `media-screen.${ext}`,
+        });
+      } catch {
+        res.status(500).json({ error: 'Failed to store uploaded video' });
+      }
+    }
+  );
+
+  app.delete('/api/media/video', async (_req: Request, res: Response) => {
+    try {
+      await removeSavedMediaVideos();
+      const saved = await readSavedMap();
+      if (saved['screen-media-main']) {
+        delete saved['screen-media-main'].customVideoUrl;
+        saved['screen-media-main'].isPlaceholder = true;
+        await writeSavedMap(saved);
+      }
+      res.json({ ok: true });
+    } catch {
+      res.status(500).json({ error: 'Failed to clear media video' });
+    }
+  });
+
   app.use(express.json({ limit: '16mb' }));
 
-  // Serve persisted artwork uploads directly in both dev and production
+  // Serve persisted artwork & screening video uploads directly
   app.use('/uploads', express.static(UPLOADS_DIR));
 
   // Serve static assets and ensure /assets/aistudio backwards-compatibility
@@ -228,10 +316,22 @@ async function startServer() {
           patch.customImageUrl.startsWith('/uploads/')
         ) {
           const filePath = resolveInsideUploads(
-            path.basename(patch.customImageUrl)
+            path.basename(patch.customImageUrl.split('?')[0])
           );
           if (!filePath || !fsSync.existsSync(filePath)) {
             delete saved[id].customImageUrl;
+            saved[id].isPlaceholder = true;
+          }
+        }
+        if (
+          patch.customVideoUrl &&
+          patch.customVideoUrl.startsWith('/uploads/')
+        ) {
+          const videoPath = resolveInsideUploads(
+            path.basename(patch.customVideoUrl.split('?')[0])
+          );
+          if (!videoPath || !fsSync.existsSync(videoPath)) {
+            delete saved[id].customVideoUrl;
             saved[id].isPlaceholder = true;
           }
         }

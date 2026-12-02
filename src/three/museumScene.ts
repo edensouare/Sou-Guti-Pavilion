@@ -5,22 +5,32 @@ import {
   ExhibitItem,
   INITIAL_EXHIBITS,
   LightingPreset,
+  MediaPlayerState,
+  MediaScreenStatus,
 } from '../types/museum';
 import {
   createArtifactModel,
+  createCeilingProjector,
   createGalleryBench,
+  createGardenBedPlant,
   createGlassVitrineGroup,
   createGothicLanternPost,
   createGothicRoseBush,
   createGothicUrnPlanter,
   createIndoorPlant,
+  createMediaScreenGroup,
   createOutdoorTree,
+  createPerimeterTreeTemplates,
   createPlinthGroup,
+  createVelvetLoungeBench,
   createWallArtworkGroup,
+  GardenBedSpecies,
+  MediaScreenHandle,
   SharedModelAssets,
   WallArtworkHandle,
 } from './models';
 import {
+  createBlackMuseumRugTexture,
   createContactShadowTexture,
   createDarkSlateTextures,
   createFlagstoneTextures,
@@ -37,6 +47,14 @@ export interface AABBCollider {
   maxX: number;
   minZ: number;
   maxZ: number;
+  obb?: {
+    cx: number;
+    cz: number;
+    halfW: number;
+    halfD: number;
+    cosY: number;
+    sinY: number;
+  };
 }
 
 export interface ExhibitSceneHandle {
@@ -44,6 +62,9 @@ export interface ExhibitSceneHandle {
   exhibit: ExhibitItem;
   hitProxy: THREE.Mesh;
   artworkHandle?: WallArtworkHandle;
+  mediaScreenHandle?: MediaScreenHandle;
+  screenGlowLight?: THREE.PointLight;
+  headphoneWorldPos?: THREE.Vector3;
   artifactHolder?: THREE.Group;
   plinthHeight: number;
 }
@@ -52,6 +73,7 @@ export interface MuseumWorld {
   scene: THREE.Scene;
   exhibitsMap: Map<string, ExhibitSceneHandle>;
   clickables: THREE.Object3D[];
+  occluders: THREE.Object3D[];
   colliders: AABBCollider[];
   rotatingArtifacts: THREE.Object3D[];
   waterUniforms: { uTime: { value: number } };
@@ -59,6 +81,23 @@ export interface MuseumWorld {
   updateArtworkImage: (id: string, imageUrl?: string) => Promise<void>;
   swapArtifactVariant: (id: string, variant: ArtifactVariant) => void;
   setHoveredExhibit: (id: string | null) => void;
+  toggleHeadphones: (exhibitId: string, camX: number, camZ: number) => void;
+  deselectHeadphones: () => void;
+  loadMediaVideo: (
+    url: string,
+    fileName?: string | null,
+    autoPlay?: boolean,
+    exhibitId?: string
+  ) => void;
+  clearMediaVideo: (exhibitId?: string) => void;
+  toggleMediaPlay: (exhibitId?: string) => Promise<void>;
+  setMediaMuted: (muted: boolean, exhibitId?: string, camX?: number, camZ?: number) => void;
+  setMediaVolume: (volume: number, exhibitId?: string) => void;
+  setMediaLoop: (loop: boolean, exhibitId?: string) => void;
+  seekMedia: (timeSec: number, exhibitId?: string) => void;
+  updateSpatialAudio: (camX: number, camZ: number) => void;
+  getMediaState: () => MediaPlayerState;
+  subscribeMediaState: (listener: (state: MediaPlayerState) => void) => () => void;
   dispose: () => void;
 }
 
@@ -69,8 +108,11 @@ export function groundHeightAt(x: number, z: number): number {
   if (x >= -15 && x <= 15 && z >= -33 && z <= 9) {
     return -0.05;
   }
-  if (x >= -23 && x <= 23 && z >= -9 && z <= 9) {
+  if (x >= -23 && x <= 21 && z >= -9 && z <= 9) {
     return -0.05;
+  }
+  if (x >= 20.5 && x <= 36 && z >= -10 && z <= 10) {
+    return -0.16;
   }
   const distFromCourtyard = Math.max(0, Math.hypot(x * 0.65, z + 15) - 18);
   const blend = Math.min(1, distFromCourtyard / 18);
@@ -143,7 +185,16 @@ export function buildMuseumWorld(
   westVaultCoreLight.position.set(-14, 4.5, 0);
   scene.add(westVaultCoreLight);
 
+  const mediaCoreLight = new THREE.PointLight(0xffd7b0, 0.22, 9.5, 2.0);
+  mediaCoreLight.position.set(23.4, 3.8, 0.3);
+  scene.add(mediaCoreLight);
+
+  const mediaRearCoreLight = new THREE.PointLight(0xffcfa0, 0.18, 9.5, 2.0);
+  mediaRearCoreLight.position.set(28.4, 3.8, 0);
+  scene.add(mediaRearCoreLight);
+
   const colliders: AABBCollider[] = [];
+  const occluders: THREE.Object3D[] = [];
 
   // ================= 1. FLOORS =================
   const travertine = createTravertineTextures(maxAnisotropy);
@@ -188,6 +239,38 @@ export function buildMuseumWorld(
   westFloor.position.set(-14, 0, 0);
   westFloor.receiveShadow = true;
   scene.add(westFloor);
+
+  const mediaFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(10.4, 9.2),
+    westFloorMat
+  );
+  mediaFloor.rotation.x = -Math.PI / 2;
+  mediaFloor.position.set(26.0, 0.004, 0);
+  mediaFloor.receiveShadow = true;
+  scene.add(mediaFloor);
+
+  const mediaRugTex = createBlackMuseumRugTexture(maxAnisotropy);
+  const mediaRugMat = new THREE.MeshStandardMaterial({
+    map: mediaRugTex,
+    roughness: 0.96,
+    metalness: 0.01,
+  });
+  const mediaRugGeo = new THREE.PlaneGeometry(2.5, 2.7);
+  mediaRugGeo.rotateX(-Math.PI / 2);
+  const mediaRug = new THREE.Mesh(mediaRugGeo, mediaRugMat);
+  mediaRug.position.set(23.03, 0.008, -0.58);
+  mediaRug.rotation.y = 0.28;
+  mediaRug.receiveShadow = true;
+  scene.add(mediaRug);
+
+  const mediaRearRug = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.8, 5.2),
+    mediaRugMat
+  );
+  mediaRearRug.rotation.x = -Math.PI / 2;
+  mediaRearRug.position.set(28.15, 0.008, 0);
+  mediaRearRug.receiveShadow = true;
+  scene.add(mediaRearRug);
 
   // ================= 2. GOTHIC WALLS & ARCHITECTURAL SHELL =================
   const rotundaStone = createGothicStoneWallTextures('#373330', maxAnisotropy);
@@ -259,6 +342,7 @@ export function buildMuseumWorld(
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     scene.add(mesh);
+    occluders.push(mesh);
     if (addCollider) {
       colliders.push({
         minX: x - w / 2,
@@ -271,14 +355,225 @@ export function buildMuseumWorld(
   }
 
   const wallT = 0.36;
-  // South continuous wall across all 3 rooms
+  // South continuous wall across all 3 main rooms
   addWallBox(0, 3.1, 7.02, 14.2, 6.2, wallT, rotundaWallMat);
   addWallBox(14, 2.7, 7.02, 14.2, 5.4, wallT, crimsonWallMat);
   addWallBox(-14, 2.6, 7.02, 14.2, 5.2, wallT, vaultWallMat);
 
-  // Far East & West outer walls
-  addWallBox(21.02, 2.7, 0, wallT, 5.4, 14.4, crimsonWallMat);
+  // Far West outer wall & Crimson Salon <-> Dark Media Gallery arched portal (x = +21.02)
   addWallBox(-21.02, 2.6, 0, wallT, 5.2, 14.4, vaultWallMat);
+  addWallBox(21.02, 2.7, -4.25, wallT, 5.4, 5.9, crimsonWallMat);
+  addWallBox(21.02, 2.7, 4.25, wallT, 5.4, 5.9, crimsonWallMat);
+  addWallBox(21.02, 4.45, 0, wallT, 1.9, 2.6, crimsonWallMat, false);
+  addWallBox(21.02, 1.75, -1.3, 0.44, 3.5, 0.12, wroughtIronMat, false);
+  addWallBox(21.02, 1.75, 1.3, 0.44, 3.5, 0.12, wroughtIronMat, false);
+  addWallBox(21.02, 3.5, 0, 0.44, 0.12, 2.72, wroughtIronMat, false);
+
+  // Dark museum media gallery (x: 21.2 .. 30.8, z: -4.4 .. +4.4, ceiling: 4.6m)
+  // Built with a freestanding middle partition wall (walkable all around) + rear gallery bay & back wall
+  const mediaStone = createGothicStoneWallTextures('#08080A', maxAnisotropy);
+  const mediaWallMat = new THREE.MeshStandardMaterial({
+    map: mediaStone.map,
+    bumpMap: mediaStone.bumpMap,
+    bumpScale: 0.018,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const mediaCeilingMat = new THREE.MeshStandardMaterial({
+    color: 0x050506,
+    roughness: 0.96,
+    metalness: 0.03,
+  });
+  const mediaBlackTimberMat = new THREE.MeshStandardMaterial({
+    color: 0x0b0b0d,
+    roughness: 0.78,
+    metalness: 0.04,
+  });
+  const mediaBlackIronMat = new THREE.MeshStandardMaterial({
+    color: 0x111114,
+    metalness: 0.82,
+    roughness: 0.36,
+  });
+
+  // Back wall (x = 30.8, inner face 30.62) & North/South side walls (z = ±4.4) + high dark ceiling (y = 4.65)
+  addWallBox(30.8, 2.3, 0, wallT, 4.6, 9.16, mediaWallMat);
+  addWallBox(26.0, 2.3, -4.4, 9.8, 4.6, wallT, mediaWallMat);
+  addWallBox(26.0, 2.3, 4.4, 9.8, 4.6, wallT, mediaWallMat);
+  addWallBox(26.0, 4.65, 0, 10.0, 0.25, 9.16, mediaCeilingMat, false);
+
+  // Dark Gothic inner wall cladding along West entrance wall so interior matches the dark room
+  addWallBox(21.22, 2.3, -2.8, 0.05, 4.6, 3.0, mediaWallMat, false);
+  addWallBox(21.22, 2.3, 2.8, 0.05, 4.6, 3.0, mediaWallMat, false);
+  addWallBox(21.22, 4.05, 0, 0.05, 1.1, 2.6, mediaWallMat, false);
+
+  // Freestanding angled middle partition wall shifted left (center x = 25.0, z = -1.15, angle = +0.28 rad)
+  // Front face holds Projection I; wide right aisle (+Z) & rear bay expose Back Wall screens II & III
+  const midCx = 25.0;
+  const midCz = -1.15;
+  const midAngle = 0.28;
+  const midCos = Math.cos(midAngle);
+  const midSin = Math.sin(midAngle);
+
+  function addAngledMiddlePart(
+    localX: number,
+    y: number,
+    localZ: number,
+    w: number,
+    h: number,
+    d: number,
+    mat: THREE.Material,
+    addCollider = false
+  ) {
+    const wx = midCx + localX * midCos + localZ * midSin;
+    const wz = midCz - localX * midSin + localZ * midCos;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    mesh.position.set(wx, y, wz);
+    mesh.rotation.y = midAngle;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    occluders.push(mesh);
+    if (addCollider) {
+      colliders.push({
+        minX: 0,
+        maxX: 0,
+        minZ: 0,
+        maxZ: 0,
+        obb: {
+          cx: wx,
+          cz: wz,
+          halfW: w * 0.5,
+          halfD: d * 0.5,
+          cosY: midCos,
+          sinY: midSin,
+        },
+      });
+    }
+    return mesh;
+  }
+
+  addAngledMiddlePart(0, 1.725, 0, 0.36, 3.45, 3.5, mediaWallMat, true);
+  addAngledMiddlePart(0, 3.48, 0, 0.4, 0.06, 3.54, mediaBlackTimberMat, false);
+  addAngledMiddlePart(0, 3.52, 0, 0.42, 0.035, 3.56, mediaBlackIronMat, false);
+  addAngledMiddlePart(0, 0.06, 0, 0.4, 0.12, 3.54, mediaBlackIronMat, false);
+  [-1.73, 1.73].forEach((mz) => {
+    addAngledMiddlePart(0, 1.725, mz, 0.39, 3.45, 0.07, mediaBlackIronMat, false);
+  });
+
+  // Exposed matte black timber & blackened iron ceiling rafters
+  for (let bx = 22.3; bx <= 29.9; bx += 1.9) {
+    addWallBox(bx, 4.42, 0, 0.18, 0.22, 8.44, mediaBlackTimberMat, false);
+  }
+  [-2.2, 2.2].forEach((bz) => {
+    addWallBox(26.0, 4.44, bz, 9.4, 0.18, 0.16, mediaBlackTimberMat, false);
+  });
+
+  // Subtle dark overhead track lighting housings along rafters
+  [-2.2, 0, 2.2].forEach((tz) => {
+    addWallBox(26.0, 4.29, tz, 8.8, 0.04, 0.05, mediaBlackIronMat, false);
+  });
+  [
+    [22.9, -2.2],
+    [24.2, 0],
+    [22.9, 2.2],
+    [27.8, -2.2],
+    [29.1, 0],
+    [27.8, 2.2],
+  ].forEach(([cx, cz]) => {
+    const can = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.052, 0.14, 10),
+      mediaBlackIronMat
+    );
+    can.position.set(cx, 4.21, cz);
+    scene.add(can);
+  });
+
+  // Blackened corner pilasters, black timber wainscoting & dark dado rails along outer perimeter
+  [23.2, 25.45, 27.9].forEach((wx) => {
+    addWallBox(wx, 2.25, -4.2, 0.14, 4.5, 0.09, mediaBlackIronMat, false);
+    addWallBox(wx, 2.25, 4.2, 0.14, 4.5, 0.09, mediaBlackIronMat, false);
+  });
+  [
+    [21.32, -4.18],
+    [21.32, 4.18],
+    [30.58, -4.18],
+    [30.58, 4.18],
+  ].forEach(([px, pz]) => {
+    addWallBox(px, 2.25, pz, 0.24, 4.5, 0.24, mediaBlackIronMat, false);
+  });
+  addWallBox(26.0, 0.34, -4.21, 9.2, 0.68, 0.04, mediaBlackTimberMat, false);
+  addWallBox(26.0, 0.34, 4.21, 9.2, 0.68, 0.04, mediaBlackTimberMat, false);
+  addWallBox(26.0, 0.69, -4.19, 9.2, 0.05, 0.06, mediaBlackIronMat, false);
+  addWallBox(26.0, 0.69, 4.19, 9.2, 0.05, 0.06, mediaBlackIronMat, false);
+  addWallBox(26.0, 0.07, -4.18, 9.2, 0.14, 0.06, mediaBlackIronMat, false);
+  addWallBox(26.0, 0.07, 4.18, 9.2, 0.14, 0.06, mediaBlackIronMat, false);
+
+  // Very dim wall sconces along outer walls so the chamber stays dark and videos dominate
+  const sconceGlowMat = new THREE.MeshBasicMaterial({ color: 0x2e2a26 });
+  [
+    [23.6, -4.14, 1],
+    [28.2, -4.14, 1],
+    [23.6, 4.14, -1],
+    [28.2, 4.14, -1],
+  ].forEach(([sx, sz, dir]) => {
+    const bracket = new THREE.Mesh(
+      new THREE.BoxGeometry(0.07, 0.2, 0.11),
+      mediaBlackIronMat
+    );
+    bracket.position.set(sx, 2.02, sz + dir * 0.04);
+    scene.add(bracket);
+
+    const lantern = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.04, 0.16, 8),
+      sconceGlowMat
+    );
+    lantern.position.set(sx, 2.14, sz + dir * 0.09);
+    scene.add(lantern);
+
+    const cap = new THREE.Mesh(
+      new THREE.ConeGeometry(0.072, 0.09, 8),
+      mediaBlackIronMat
+    );
+    cap.position.set(sx, 2.25, sz + dir * 0.09);
+    scene.add(cap);
+
+    const sconceLight = new THREE.PointLight(0xffd9b0, 0.12, 3.6, 2.1);
+    sconceLight.position.set(sx, 2.18, sz + dir * 0.18);
+    scene.add(sconceLight);
+  });
+
+  // Ceiling-mounted digital cinema projector & black velvet benches (angled front + rear bay)
+  const projectorUnit = createCeilingProjector();
+  projectorUnit.position.set(22.55, 3.82, -0.45);
+  projectorUnit.rotation.y = midAngle;
+  scene.add(projectorUnit);
+
+  const mediaBenchX = midCx - 2.05 * midCos;
+  const mediaBenchZ = midCz + 2.05 * midSin;
+  const mediaBench = createVelvetLoungeBench(assets, 'black');
+  mediaBench.position.set(mediaBenchX, 0, mediaBenchZ);
+  mediaBench.rotation.y = Math.PI / 2 + midAngle;
+  scene.add(mediaBench);
+  colliders.push({
+    minX: 0,
+    maxX: 0,
+    minZ: 0,
+    maxZ: 0,
+    obb: {
+      cx: mediaBenchX,
+      cz: mediaBenchZ,
+      halfW: 0.38,
+      halfD: 0.88,
+      cosY: midCos,
+      sinY: midSin,
+    },
+  });
+
+  const mediaRearBench = createVelvetLoungeBench(assets, 'black');
+  mediaRearBench.position.set(28.15, 0, 0);
+  mediaRearBench.rotation.y = Math.PI / 2;
+  scene.add(mediaRearBench);
+  colliders.push({ minX: 27.77, maxX: 28.53, minZ: -0.88, maxZ: 0.88 });
 
   // North facade walls with central 6.4m Gothic portico
   addWallBox(-14.0, 2.6, -7.02, 14.2, 5.2, wallT, vaultWallMat);
@@ -325,6 +620,7 @@ export function buildMuseumWorld(
     );
     cap.position.set(cx, 4.4, -7.02);
     scene.add(cap);
+    occluders.push(colBase, shaft, cap);
   });
 
   // Interior Partition Walls with Gothic archway trim
@@ -447,6 +743,7 @@ export function buildMuseumWorld(
     wall.receiveShadow = true;
     wall.castShadow = true;
     scene.add(wall);
+    occluders.push(wall);
   });
 
   // Low carved stone coping curbs along the middle of each pit side (leaving all 4 corners open for stairs)
@@ -680,10 +977,11 @@ export function buildMuseumWorld(
     { species: 'cypress', pos: [-10.5, 0, -25.8], scale: 0.96 },
     { species: 'cypress', pos: [10.5, 0, -25.8], scale: 0.98 },
   ];
-  courtyardTrees.forEach((t) => {
+  courtyardTrees.forEach((t, idx) => {
     const tree = createOutdoorTree(t.species, assets);
     tree.position.set(t.pos[0], t.pos[1], t.pos[2]);
     tree.scale.setScalar(t.scale);
+    tree.rotation.y = (idx * 1.37 + (t.pos[0] > 0 ? 2.4 : 0.35)) % (Math.PI * 2);
     scene.add(tree);
     colliders.push({
       minX: t.pos[0] - 0.75,
@@ -699,14 +997,14 @@ export function buildMuseumWorld(
     obelisk: boolean;
     pos: [number, number, number];
   }> = [
-    { tone: 'crimson', obelisk: true, pos: [-9.6, 0.08, -13.2] },
-    { tone: 'blush_ivory', obelisk: false, pos: [-10.8, 0.08, -14.8] },
-    { tone: 'crimson', obelisk: false, pos: [-9.4, 0.08, -16.6] },
-    { tone: 'crimson', obelisk: true, pos: [-10.8, 0.08, -23.5] },
-    { tone: 'crimson', obelisk: true, pos: [9.6, 0.08, -13.2] },
-    { tone: 'blush_ivory', obelisk: false, pos: [10.8, 0.08, -14.8] },
-    { tone: 'crimson', obelisk: false, pos: [9.4, 0.08, -16.6] },
-    { tone: 'blush_ivory', obelisk: true, pos: [10.8, 0.08, -23.5] },
+    { tone: 'crimson', obelisk: true, pos: [-9.6, 0.11, -13.2] },
+    { tone: 'blush_ivory', obelisk: false, pos: [-10.8, 0.11, -14.8] },
+    { tone: 'crimson', obelisk: false, pos: [-9.4, 0.11, -16.6] },
+    { tone: 'crimson', obelisk: true, pos: [-10.8, 0.11, -23.5] },
+    { tone: 'crimson', obelisk: true, pos: [9.6, 0.11, -13.2] },
+    { tone: 'blush_ivory', obelisk: false, pos: [10.8, 0.11, -14.8] },
+    { tone: 'crimson', obelisk: false, pos: [9.4, 0.11, -16.6] },
+    { tone: 'blush_ivory', obelisk: true, pos: [10.8, 0.11, -23.5] },
   ];
   roseSpecs.forEach((r) => {
     const bush = createGothicRoseBush(r.tone, r.obelisk, assets);
@@ -773,70 +1071,88 @@ export function buildMuseumWorld(
     scene.add(bed);
   });
 
-  const shrubGeo = new THREE.DodecahedronGeometry(0.42, 1);
-  const shrubMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    roughness: 0.86,
-    metalness: 0.0,
-  });
-  const shrubPositions: Array<[number, number, number]> = [];
-  for (let i = 0; i < 16; i++) {
-    shrubPositions.push([
-      -10.3 + ((i % 3) - 1) * 0.95,
-      0.28,
-      -12.6 - i * 0.78,
-    ]);
-    shrubPositions.push([
-      10.3 + ((i % 3) - 1) * 0.95,
-      0.28,
-      -12.6 - i * 0.78,
-    ]);
+  // Garden bed plantings: orchid.glb, peace_lilies_spathiphyllum.glb, plant_pack.glb & matching curved-leaf botanicals
+  const bedSpeciesCycle: GardenBedSpecies[] = [
+    'orchid',
+    'peace_lily',
+    'pack_06',
+    'woodland_fern',
+    'pack_07',
+    'dark_iris',
+    'pack_08',
+    'silver_hosta',
+    'pack_09',
+    'pack_10',
+  ];
+  for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+    const sideSign = sideIdx === 0 ? -1 : 1;
+    for (let i = 0; i < 16; i++) {
+      let px = sideSign * (10.35 - ((i % 3) - 1) * 0.9);
+      const pz = -12.8 - i * 0.74;
+      // Nudge clear of the bed oak trunk at (±11.4, -17.5)
+      if (Math.hypot(px - sideSign * 11.4, pz + 17.5) < 0.95) {
+        px = sideSign * 9.55;
+      }
+      const species = bedSpeciesCycle[(i * 3 + sideIdx * 5) % bedSpeciesCycle.length];
+      const plant = createGardenBedPlant(species, assets, sideIdx * 100 + i + 1);
+      plant.position.set(px, 0.11, pz);
+      plant.rotation.y = ((i * 1.618 + sideIdx * 2.1) % (Math.PI * 2));
+      const scale = 0.86 + ((i * 17 + sideIdx * 7) % 35) / 100;
+      plant.scale.setScalar(scale);
+      scene.add(plant);
+    }
   }
-  const perimeterCount = 46;
-  const totalInstances = shrubPositions.length + perimeterCount;
-  const foliageInst = new THREE.InstancedMesh(shrubGeo, shrubMat, totalInstances);
-  foliageInst.castShadow = true;
-  foliageInst.receiveShadow = true;
 
+  const perimeterCount = 46;
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
 
-  shrubPositions.forEach(([sx, sy, sz], idx) => {
-    const s = 0.7 + ((idx * 17) % 30) / 100;
-    dummy.position.set(sx, sy, sz);
-    dummy.scale.set(s * 1.15, s * 0.72, s * 1.15);
-    dummy.rotation.y = idx * 0.7;
-    dummy.updateMatrix();
-    foliageInst.setMatrixAt(idx, dummy.matrix);
-    // Mix deep gothic fern greens and dark plum-heather blooms
-    if (idx % 3 === 0) {
-      tint.setHSL(0.78, 0.36, 0.24 + (idx % 2) * 0.04); // plum heather
-    } else {
-      tint.setHSL(0.34 + (idx % 3) * 0.02, 0.32, 0.18 + (idx % 3) * 0.03); // dark fern
-    }
-    foliageInst.setColorAt(idx, tint);
-  });
+  // Distant perimeter woodland inspired by tree_low_poly_lowpoly.glb (tapered mottled trunks + airy folded sprig crowns)
+  const perimeterTpl = createPerimeterTreeTemplates(assets);
+  const perimeterTrunkInst = new THREE.InstancedMesh(
+    perimeterTpl.trunkGeo,
+    perimeterTpl.barkMat,
+    perimeterCount
+  );
+  perimeterTrunkInst.castShadow = true;
+  perimeterTrunkInst.receiveShadow = true;
+
+  const perimeterCanopyInst = new THREE.InstancedMesh(
+    perimeterTpl.canopyGeo,
+    perimeterTpl.canopyMat,
+    perimeterCount
+  );
+  perimeterCanopyInst.castShadow = true;
+  perimeterCanopyInst.receiveShadow = true;
 
   for (let i = 0; i < perimeterCount; i++) {
-    const angle = (i / perimeterCount) * Math.PI * 1.35 - Math.PI * 1.175;
-    const radius = 34 + (i % 5) * 7.5;
+    const angle = -Math.PI * 0.96 + (i / (perimeterCount - 1)) * Math.PI * 0.92;
+    const radius = 36 + (i % 5) * 7.5;
     const gx = Math.cos(angle) * radius;
-    const gz = Math.sin(angle) * radius - 14;
+    let gz = Math.sin(angle) * radius - 15;
+    if (gx > -26.5 && gx < 35.5 && gz > -12.0) {
+      gz = -12.5 - (i % 3) * 3.2;
+    }
     const gy = groundHeightAt(gx, gz);
-    const scale = 3.8 + (i % 4) * 1.15;
-    dummy.position.set(gx, gy + scale * 0.72, gz);
-    dummy.scale.set(scale * 0.72, scale * 1.45, scale * 0.72);
-    dummy.rotation.y = i * 1.1;
+    const scaleY = 1.05 + (i % 4) * 0.22;
+    const scaleXZ = scaleY * (0.9 + ((i * 7) % 3) * 0.1);
+    dummy.position.set(gx, gy - 0.08, gz);
+    dummy.scale.set(scaleXZ, scaleY, scaleXZ);
+    dummy.rotation.y = i * 1.17;
     dummy.updateMatrix();
-    const instIdx = shrubPositions.length + i;
-    foliageInst.setMatrixAt(instIdx, dummy.matrix);
-    tint.setHSL(0.33 + (i % 4) * 0.015, 0.26, 0.13 + (i % 3) * 0.02);
-    foliageInst.setColorAt(instIdx, tint);
+    perimeterTrunkInst.setMatrixAt(i, dummy.matrix);
+    perimeterCanopyInst.setMatrixAt(i, dummy.matrix);
+
+    tint.setHSL(0.24 + (i % 4) * 0.02, 0.14, 0.78 + (i % 3) * 0.08);
+    perimeterCanopyInst.setColorAt(i, tint);
   }
-  foliageInst.instanceMatrix.needsUpdate = true;
-  if (foliageInst.instanceColor) foliageInst.instanceColor.needsUpdate = true;
-  foliageInst.computeBoundingSphere();
-  scene.add(foliageInst);
+  perimeterTrunkInst.instanceMatrix.needsUpdate = true;
+  perimeterTrunkInst.computeBoundingSphere();
+  perimeterCanopyInst.instanceMatrix.needsUpdate = true;
+  if (perimeterCanopyInst.instanceColor) perimeterCanopyInst.instanceColor.needsUpdate = true;
+  perimeterCanopyInst.computeBoundingSphere();
+  scene.add(perimeterTrunkInst);
+  scene.add(perimeterCanopyInst);
 
   // Mossy granite boulders around outer meadow
   const boulderGeo = new THREE.DodecahedronGeometry(1.1, 1);
@@ -848,7 +1164,10 @@ export function buildMuseumWorld(
     const ang = -Math.PI * 0.95 + (i / 13) * Math.PI * 0.9;
     const rad = 22 + (i % 3) * 5;
     const bx = Math.cos(ang) * rad;
-    const bz = Math.sin(ang) * rad - 16;
+    let bz = Math.sin(ang) * rad - 16;
+    if (bx > -25.5 && bx < 34.5 && bz > -11.5) {
+      bz = -12.5 - (i % 2) * 2.5;
+    }
     const boulder = new THREE.Mesh(boulderGeo, boulderMat);
     boulder.position.set(bx, groundHeightAt(bx, bz) + 0.35, bz);
     boulder.scale.set(1.2, 0.65, 0.95);
@@ -871,7 +1190,52 @@ export function buildMuseumWorld(
     root.rotation.y = exhibit.rotationY;
     scene.add(root);
 
-    if (exhibit.kind === 'painting') {
+    if (exhibit.kind === 'media_screen') {
+      const mediaScreenHandle = createMediaScreenGroup(exhibit, assets);
+      root.add(mediaScreenHandle.group);
+      clickables.push(mediaScreenHandle.hitProxy);
+      clickables.push(mediaScreenHandle.headphoneHitProxy);
+
+      const screenGlowLight = new THREE.PointLight(0xdce4f0, 0.75, 4.6, 2.0);
+      screenGlowLight.position.set(0, 0, 0.72);
+      root.add(screenGlowLight);
+
+      root.updateMatrixWorld(true);
+      const headphoneWorldPos = new THREE.Vector3();
+      mediaScreenHandle.headphoneGroup.getWorldPosition(headphoneWorldPos);
+
+      // Oriented floor collider covering low plinth
+      const halfSpan = (exhibit.artworkSize?.[0] ?? 1.35) * 0.5 + 0.08;
+      const cosR = Math.cos(exhibit.rotationY);
+      const sinR = Math.sin(exhibit.rotationY);
+      const localOffZ = 0.16;
+      const cx = exhibit.position[0] + localOffZ * sinR;
+      const cz = exhibit.position[2] + localOffZ * cosR;
+      colliders.push({
+        minX: 0,
+        maxX: 0,
+        minZ: 0,
+        maxZ: 0,
+        obb: {
+          cx,
+          cz,
+          halfW: halfSpan,
+          halfD: 0.24,
+          cosY: cosR,
+          sinY: sinR,
+        },
+      });
+
+      exhibitsMap.set(exhibit.id, {
+        group: root,
+        exhibit,
+        hitProxy: mediaScreenHandle.hitProxy,
+        mediaScreenHandle,
+        screenGlowLight,
+        headphoneWorldPos,
+        plinthHeight: 0,
+      });
+    } else if (exhibit.kind === 'painting') {
       const artworkHandle = createWallArtworkGroup(exhibit, assets);
       root.add(artworkHandle.group);
       clickables.push(artworkHandle.hitProxy);
@@ -1132,6 +1496,8 @@ export function buildMuseumWorld(
       rotundaCoreLight.intensity = 11;
       eastSalonCoreLight.intensity = 9.5;
       westVaultCoreLight.intensity = 8.5;
+      mediaCoreLight.intensity = 0.22;
+      mediaRearCoreLight.intensity = 0.18;
       wallSpotlights.forEach((s) => (s.intensity = 14));
       vitrineLights.forEach((v) => (v.intensity = 2.8));
       lanternLights.forEach((l) => (l.intensity = 4.5));
@@ -1150,6 +1516,8 @@ export function buildMuseumWorld(
       rotundaCoreLight.intensity = 8.5;
       eastSalonCoreLight.intensity = 7.5;
       westVaultCoreLight.intensity = 7;
+      mediaCoreLight.intensity = 0.14;
+      mediaRearCoreLight.intensity = 0.12;
       wallSpotlights.forEach((s) => (s.intensity = 16.5));
       vitrineLights.forEach((v) => (v.intensity = 3.4));
       lanternLights.forEach((l) => (l.intensity = 6.2));
@@ -1169,10 +1537,419 @@ export function buildMuseumWorld(
       rotundaCoreLight.intensity = 13;
       eastSalonCoreLight.intensity = 11.5;
       westVaultCoreLight.intensity = 10;
+      mediaCoreLight.intensity = 0.32;
+      mediaRearCoreLight.intensity = 0.26;
       wallSpotlights.forEach((s) => (s.intensity = 13));
       vitrineLights.forEach((v) => (v.intensity = 2.6));
       lanternLights.forEach((l) => (l.intensity = 3.2));
     }
+  }
+
+  // ================= 8. MULTI-SCREEN & HEADPHONE LISTENING ENGINE =================
+  const DEFAULT_HEADPHONE_VOLUME = 0.26;
+  const mediaListeners = new Set<(state: MediaPlayerState) => void>();
+
+  interface ScreenRuntime {
+    exhibitId: string;
+    handle: MediaScreenHandle;
+    glowLight: THREE.PointLight;
+    headphoneWorldPos: THREE.Vector3;
+    videoEl: HTMLVideoElement;
+    videoTex: THREE.VideoTexture | null;
+    userVolume: number;
+    status: MediaScreenStatus;
+  }
+
+  const screensMap = new Map<string, ScreenRuntime>();
+  let activeHeadphoneExhibitId: string | null = null;
+  let headphoneSelectDist = 0;
+
+  const primaryScreenId = 'screen-media-main';
+
+  exhibitsMap.forEach((handle, id) => {
+    if (handle.exhibit.kind !== 'media_screen' || !handle.mediaScreenHandle) return;
+    const screenHandle = handle.mediaScreenHandle;
+    const glowLight = handle.screenGlowLight ?? new THREE.PointLight(0xdce4f0, 0.75, 4.6, 2.0);
+    const hpWorld = handle.headphoneWorldPos ?? new THREE.Vector3(...handle.exhibit.position);
+
+    const videoEl = document.createElement('video');
+    videoEl.playsInline = true;
+    videoEl.preload = 'auto';
+    videoEl.crossOrigin = 'anonymous';
+    videoEl.loop = true;
+    videoEl.muted = true; // All videos play silently on repeat until a listener puts on headphones
+    videoEl.volume = DEFAULT_HEADPHONE_VOLUME;
+
+    const rt: ScreenRuntime = {
+      exhibitId: id,
+      handle: screenHandle,
+      glowLight,
+      headphoneWorldPos: hpWorld,
+      videoEl,
+      videoTex: null,
+      userVolume: DEFAULT_HEADPHONE_VOLUME,
+      status: {
+        exhibitId: id,
+        src: null,
+        fileName: null,
+        isPlaying: false,
+        isMuted: true,
+        volume: DEFAULT_HEADPHONE_VOLUME,
+        loop: true,
+        currentTime: 0,
+        duration: 0,
+        videoWidth: 0,
+        videoHeight: 0,
+        error: null,
+      },
+    };
+    screensMap.set(id, rt);
+
+    videoEl.addEventListener('loadedmetadata', () => {
+      rt.status = {
+        ...rt.status,
+        duration: Number.isFinite(videoEl.duration) ? videoEl.duration : 0,
+        videoWidth: videoEl.videoWidth || 0,
+        videoHeight: videoEl.videoHeight || 0,
+        error: null,
+      };
+      fitScreenMeshToVideoAspect(rt, videoEl.videoWidth, videoEl.videoHeight);
+      emitMediaState();
+    });
+
+    videoEl.addEventListener('loadeddata', () => {
+      attachVideoTexture(rt);
+      emitMediaState();
+    });
+
+    videoEl.addEventListener('play', () => {
+      rt.status = { ...rt.status, isPlaying: true, error: null };
+      rt.glowLight.intensity = 1.25;
+      emitMediaState();
+    });
+
+    videoEl.addEventListener('pause', () => {
+      rt.status = { ...rt.status, isPlaying: false };
+      rt.glowLight.intensity = rt.status.src ? 0.85 : 0.55;
+      emitMediaState();
+    });
+
+    videoEl.addEventListener('timeupdate', () => {
+      rt.status = {
+        ...rt.status,
+        currentTime: videoEl.currentTime || 0,
+        duration: Number.isFinite(videoEl.duration) ? videoEl.duration : rt.status.duration,
+      };
+      emitMediaState();
+    });
+
+    videoEl.addEventListener('volumechange', () => {
+      rt.status = {
+        ...rt.status,
+        isMuted: videoEl.muted,
+        volume: rt.userVolume,
+      };
+      emitMediaState();
+    });
+
+    videoEl.addEventListener('error', () => {
+      if (!rt.status.src) return;
+      rt.status = {
+        ...rt.status,
+        isPlaying: false,
+        error:
+          'Could not decode video. Use an MP4/WebM file or a CORS-enabled direct video link.',
+      };
+      emitMediaState();
+    });
+  });
+
+  function buildMediaSnapshot(): MediaPlayerState {
+    const screens: Record<string, MediaScreenStatus> = {};
+    screensMap.forEach((rt, id) => {
+      screens[id] = { ...rt.status };
+    });
+    const focusId = activeHeadphoneExhibitId ?? primaryScreenId;
+    const focus = screens[focusId] ?? Object.values(screens)[0] ?? {
+      exhibitId: primaryScreenId,
+      src: null,
+      fileName: null,
+      isPlaying: false,
+      isMuted: true,
+      volume: DEFAULT_HEADPHONE_VOLUME,
+      loop: true,
+      currentTime: 0,
+      duration: 0,
+      videoWidth: 0,
+      videoHeight: 0,
+      error: null,
+    };
+    return {
+      ...focus,
+      activeHeadphoneExhibitId,
+      screens,
+    };
+  }
+
+  function emitMediaState() {
+    const snapshot = buildMediaSnapshot();
+    mediaListeners.forEach((listener) => listener(snapshot));
+  }
+
+  function fitScreenMeshToVideoAspect(rt: ScreenRuntime, vw: number, vh: number) {
+    if (vw <= 0 || vh <= 0) return;
+    const vidAspect = vw / vh;
+    const boxAspect = rt.handle.maxW / rt.handle.maxH;
+    let targetW = rt.handle.maxW;
+    let targetH = rt.handle.maxH;
+    if (vidAspect > boxAspect) {
+      targetH = targetW / vidAspect;
+    } else {
+      targetW = targetH * vidAspect;
+    }
+    rt.handle.surfaceMesh.scale.set(targetW, targetH, 1);
+  }
+
+  function applyScreenStandby(rt: ScreenRuntime) {
+    rt.handle.surfaceMesh.scale.set(rt.handle.maxW, rt.handle.maxH, 1);
+    rt.handle.surfaceMat.map = rt.handle.standbyTexture;
+    rt.handle.surfaceMat.emissiveMap = rt.handle.standbyTexture;
+    rt.handle.surfaceMat.emissiveIntensity = 0.72;
+    rt.handle.surfaceMat.needsUpdate = true;
+    rt.glowLight.intensity = 0.55;
+    if (rt.videoTex) {
+      rt.videoTex.dispose();
+      rt.videoTex = null;
+    }
+  }
+
+  function attachVideoTexture(rt: ScreenRuntime) {
+    if (rt.videoTex) {
+      rt.videoTex.dispose();
+    }
+    const vTex = new THREE.VideoTexture(rt.videoEl);
+    vTex.colorSpace = THREE.SRGBColorSpace;
+    vTex.minFilter = THREE.LinearFilter;
+    vTex.magFilter = THREE.LinearFilter;
+    vTex.generateMipmaps = false;
+    rt.videoTex = vTex;
+
+    rt.handle.surfaceMat.map = vTex;
+    rt.handle.surfaceMat.emissiveMap = vTex;
+    rt.handle.surfaceMat.emissiveIntensity = 0.96;
+    rt.handle.surfaceMat.needsUpdate = true;
+    rt.glowLight.intensity = 1.25;
+  }
+
+  function deselectHeadphones() {
+    if (!activeHeadphoneExhibitId) return;
+    activeHeadphoneExhibitId = null;
+    headphoneSelectDist = 0;
+    screensMap.forEach((rt) => {
+      rt.handle.setHeadphoneActive(false);
+      rt.videoEl.muted = true;
+      rt.status = { ...rt.status, isMuted: true };
+    });
+    emitMediaState();
+  }
+
+  function selectHeadphones(exhibitId: string, camX = 24.5, camZ = 0) {
+    const targetRt = screensMap.get(exhibitId);
+    if (!targetRt) return;
+    activeHeadphoneExhibitId = exhibitId;
+    headphoneSelectDist = Math.hypot(
+      camX - targetRt.headphoneWorldPos.x,
+      camZ - targetRt.headphoneWorldPos.z
+    );
+    screensMap.forEach((rt, id) => {
+      const isActive = id === exhibitId;
+      rt.handle.setHeadphoneActive(isActive);
+      rt.videoEl.muted = !isActive;
+      if (isActive) {
+        rt.videoEl.volume = rt.userVolume;
+        if (rt.status.src && rt.videoEl.paused) {
+          rt.videoEl.play().catch(() => {});
+        }
+      }
+      rt.status = { ...rt.status, isMuted: !isActive };
+    });
+    emitMediaState();
+  }
+
+  function toggleHeadphones(exhibitId: string, camX: number, camZ: number) {
+    if (activeHeadphoneExhibitId === exhibitId) {
+      deselectHeadphones();
+    } else {
+      selectHeadphones(exhibitId, camX, camZ);
+    }
+  }
+
+  function loadMediaVideo(
+    url: string,
+    fileName: string | null = null,
+    autoPlay = true,
+    exhibitId = primaryScreenId
+  ) {
+    const rt = screensMap.get(exhibitId);
+    const trimmed = url.trim();
+    if (!rt || !trimmed) return;
+    const isListeningThis = activeHeadphoneExhibitId === exhibitId;
+    rt.videoEl.pause();
+    rt.videoEl.src = trimmed;
+    rt.videoEl.loop = rt.status.loop;
+    rt.videoEl.muted = !isListeningThis;
+    rt.videoEl.volume = rt.userVolume;
+    rt.status = {
+      ...rt.status,
+      src: trimmed,
+      fileName: fileName ?? trimmed.split('/').pop()?.split('?')[0] ?? 'Custom Video',
+      isPlaying: false,
+      isMuted: !isListeningThis,
+      currentTime: 0,
+      duration: 0,
+      videoWidth: 0,
+      videoHeight: 0,
+      error: null,
+    };
+    emitMediaState();
+    rt.videoEl.load();
+    if (autoPlay) {
+      rt.videoEl.play().catch(() => {
+        rt.videoEl.muted = true;
+        rt.status = { ...rt.status, isMuted: true };
+        rt.videoEl.play().catch(() => {});
+      });
+    }
+  }
+
+  function clearMediaVideo(exhibitId = primaryScreenId) {
+    const rt = screensMap.get(exhibitId);
+    if (!rt) return;
+    if (activeHeadphoneExhibitId === exhibitId) {
+      deselectHeadphones();
+    }
+    rt.videoEl.pause();
+    rt.videoEl.removeAttribute('src');
+    rt.videoEl.load();
+    applyScreenStandby(rt);
+    rt.status = {
+      ...rt.status,
+      src: null,
+      fileName: null,
+      isPlaying: false,
+      currentTime: 0,
+      duration: 0,
+      videoWidth: 0,
+      videoHeight: 0,
+      error: null,
+    };
+    emitMediaState();
+  }
+
+  async function toggleMediaPlay(exhibitId = primaryScreenId) {
+    const rt = screensMap.get(exhibitId);
+    if (!rt || !rt.status.src) return;
+    if (rt.videoEl.paused) {
+      try {
+        await rt.videoEl.play();
+      } catch {
+        rt.videoEl.muted = true;
+        try {
+          await rt.videoEl.play();
+        } catch {
+          rt.status = {
+            ...rt.status,
+            error: 'Browser blocked playback; try clicking Play again.',
+          };
+          emitMediaState();
+        }
+      }
+    } else {
+      rt.videoEl.pause();
+    }
+  }
+
+  function setMediaMuted(
+    muted: boolean,
+    exhibitId = primaryScreenId,
+    camX = 24.5,
+    camZ = 0
+  ) {
+    if (muted) {
+      if (activeHeadphoneExhibitId === exhibitId) {
+        deselectHeadphones();
+      } else {
+        const rt = screensMap.get(exhibitId);
+        if (rt) {
+          rt.videoEl.muted = true;
+          rt.status = { ...rt.status, isMuted: true };
+          emitMediaState();
+        }
+      }
+    } else {
+      selectHeadphones(exhibitId, camX, camZ);
+    }
+  }
+
+  function setMediaVolume(volume: number, exhibitId = primaryScreenId) {
+    const rt = screensMap.get(exhibitId);
+    if (!rt) return;
+    const clamped = Math.max(0, Math.min(1, volume));
+    rt.userVolume = clamped;
+    rt.videoEl.volume = clamped;
+    rt.status = { ...rt.status, volume: clamped };
+    emitMediaState();
+  }
+
+  function setMediaLoop(loop: boolean, exhibitId = primaryScreenId) {
+    const rt = screensMap.get(exhibitId);
+    if (!rt) return;
+    rt.videoEl.loop = loop;
+    rt.status = { ...rt.status, loop };
+    emitMediaState();
+  }
+
+  function seekMedia(timeSec: number, exhibitId = primaryScreenId) {
+    const rt = screensMap.get(exhibitId);
+    if (!rt || !rt.status.src || !Number.isFinite(timeSec)) return;
+    rt.videoEl.currentTime = Math.max(0, Math.min(rt.status.duration || timeSec, timeSec));
+    rt.status = { ...rt.status, currentTime: rt.videoEl.currentTime };
+    emitMediaState();
+  }
+
+  function updateSpatialAudio(camX: number, camZ: number) {
+    if (!activeHeadphoneExhibitId) return;
+    const rt = screensMap.get(activeHeadphoneExhibitId);
+    if (!rt) {
+      deselectHeadphones();
+      return;
+    }
+    const dist = Math.hypot(
+      camX - rt.headphoneWorldPos.x,
+      camZ - rt.headphoneWorldPos.z
+    );
+    const maxListenDist = Math.max(4.6, headphoneSelectDist + 1.5);
+    if (camX < 20.8 || dist > maxListenDist) {
+      deselectHeadphones();
+      return;
+    }
+    // Keep crisp headphone volume near screen, gently fading over the last meter before unselecting
+    const fadeStart = maxListenDist - 1.1;
+    const gain =
+      dist <= fadeStart ? 1.0 : Math.max(0.15, 1 - (dist - fadeStart) / 1.1);
+    rt.videoEl.volume = Math.max(0, Math.min(1, rt.userVolume * gain));
+  }
+
+  function getMediaState(): MediaPlayerState {
+    return buildMediaSnapshot();
+  }
+
+  function subscribeMediaState(listener: (state: MediaPlayerState) => void): () => void {
+    mediaListeners.add(listener);
+    listener(buildMediaSnapshot());
+    return () => {
+      mediaListeners.delete(listener);
+    };
   }
 
   async function updateArtworkImage(id: string, imageUrl?: string) {
@@ -1252,7 +2029,11 @@ export function buildMuseumWorld(
       return;
     }
     const handle = exhibitsMap.get(id);
-    if (!handle || handle.exhibit.kind === 'painting') {
+    if (
+      !handle ||
+      handle.exhibit.kind === 'painting' ||
+      handle.exhibit.kind === 'media_screen'
+    ) {
       hoverRing.visible = false;
       return;
     }
@@ -1279,6 +2060,17 @@ export function buildMuseumWorld(
   }
 
   function dispose() {
+    screensMap.forEach((rt) => {
+      rt.videoEl.pause();
+      rt.videoEl.removeAttribute('src');
+      rt.videoEl.load();
+      if (rt.videoTex) {
+        rt.videoTex.dispose();
+        rt.videoTex = null;
+      }
+    });
+    screensMap.clear();
+    mediaListeners.clear();
     envTex.dispose();
     contactShadowTex.dispose();
     scene.traverse((obj) => {
@@ -1292,6 +2084,7 @@ export function buildMuseumWorld(
           if (!m) return;
           const std = m as THREE.MeshStandardMaterial;
           std.map?.dispose();
+          std.emissiveMap?.dispose();
           std.bumpMap?.dispose();
           std.roughnessMap?.dispose();
           m.dispose();
@@ -1304,6 +2097,7 @@ export function buildMuseumWorld(
     scene,
     exhibitsMap,
     clickables,
+    occluders,
     colliders,
     rotatingArtifacts,
     waterUniforms,
@@ -1311,6 +2105,18 @@ export function buildMuseumWorld(
     updateArtworkImage,
     swapArtifactVariant,
     setHoveredExhibit,
+    toggleHeadphones,
+    deselectHeadphones,
+    loadMediaVideo,
+    clearMediaVideo,
+    toggleMediaPlay,
+    setMediaMuted,
+    setMediaVolume,
+    setMediaLoop,
+    seekMedia,
+    updateSpatialAudio,
+    getMediaState,
+    subscribeMediaState,
     dispose,
   };
 }

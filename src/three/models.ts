@@ -14,13 +14,17 @@ import {
   createChalkHeartStoneTextures,
   createChessboardTexture,
   createFrogGlazeTexture,
+  createMediaScreenStandbyTexture,
+  createMottledTreeBarkTextures,
   createOrchidPetalTexture,
   createPaintedWoodTexture,
   createPlaceholderPaintingTexture,
   createPlaidRibbonTexture,
   createRibbedSockTexture,
   createSteleReliefTexture,
+  createTreeLeafSprigTexture,
   loadCustomImageTexture,
+  TreeSprigTone,
 } from './textures';
 
 export interface SharedModelAssets {
@@ -32,50 +36,205 @@ export interface SharedModelAssets {
 const XENOMORPH_GLB_URL = '/assets/vault/alien_vs_predator_2004_-_alien_drone_model.glb';
 let xenomorphTemplatePromise: Promise<THREE.Group> | null = null;
 
+function prepareLoadedGltfMaterials(root: THREE.Object3D, maxAnisotropy: number, envMapIntensity = 0.85) {
+  const maxAniso = Math.min(8, Math.max(1, maxAnisotropy));
+  root.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((mat) => {
+        if (!mat) return;
+        const pbr = mat as THREE.MeshPhysicalMaterial;
+        if ('envMapIntensity' in pbr) {
+          pbr.envMapIntensity = envMapIntensity;
+        }
+        const texKeys = [
+          'map',
+          'normalMap',
+          'roughnessMap',
+          'metalnessMap',
+          'aoMap',
+          'specularIntensityMap',
+          'specularColorMap',
+        ] as const;
+        texKeys.forEach((key) => {
+          const tex = pbr[key] as THREE.Texture | null | undefined;
+          if (tex) {
+            tex.anisotropy = maxAniso;
+            tex.needsUpdate = true;
+          }
+        });
+        mat.needsUpdate = true;
+      });
+    }
+  });
+}
+
 function loadXenomorphDroneTemplate(maxAnisotropy: number): Promise<THREE.Group> {
   if (!xenomorphTemplatePromise) {
     const loader = new GLTFLoader();
     xenomorphTemplatePromise = loader.loadAsync(XENOMORPH_GLB_URL).then((gltf) => {
       const root = gltf.scene;
-      const maxAniso = Math.min(8, Math.max(1, maxAnisotropy));
-      root.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          mesh.frustumCulled = false;
-
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((mat) => {
-            if (!mat) return;
-            const pbr = mat as THREE.MeshPhysicalMaterial;
-            if ('envMapIntensity' in pbr) {
-              pbr.envMapIntensity = 1.25;
-            }
-            const texKeys = [
-              'map',
-              'normalMap',
-              'roughnessMap',
-              'metalnessMap',
-              'aoMap',
-              'specularIntensityMap',
-              'specularColorMap',
-            ] as const;
-            texKeys.forEach((key) => {
-              const tex = pbr[key] as THREE.Texture | null | undefined;
-              if (tex) {
-                tex.anisotropy = maxAniso;
-                tex.needsUpdate = true;
-              }
-            });
-            mat.needsUpdate = true;
-          });
-        }
-      });
+      prepareLoadedGltfMaterials(root, maxAnisotropy, 1.25);
       return root;
     });
   }
   return xenomorphTemplatePromise;
+}
+
+const ORCHID_GLB_URL = '/assets/garden/orchid.glb';
+const PEACE_LILIES_GLB_URL = '/assets/garden/peace_lilies_spathiphyllum.glb';
+const PLANT_PACK_GLB_URL = '/assets/garden/plant_pack.glb';
+
+export type GardenBedSpecies =
+  | 'orchid'
+  | 'peace_lily'
+  | 'pack_06'
+  | 'pack_07'
+  | 'pack_08'
+  | 'pack_09'
+  | 'pack_10'
+  | 'woodland_fern'
+  | 'dark_iris'
+  | 'silver_hosta';
+
+interface GardenPlantCatalog {
+  orchid: THREE.Group;
+  peace_lily: THREE.Group;
+  pack_06: THREE.Group;
+  pack_07: THREE.Group;
+  pack_08: THREE.Group;
+  pack_09: THREE.Group;
+  pack_10: THREE.Group;
+}
+
+let gardenPlantCatalogPromise: Promise<GardenPlantCatalog> | null = null;
+
+function normalizeGroundedPlantTemplate(source: THREE.Object3D, targetHeight: number): THREE.Group {
+  const wrapper = new THREE.Group();
+  wrapper.add(source);
+  wrapper.updateMatrixWorld(true);
+
+  const rawBox = new THREE.Box3().setFromObject(wrapper);
+  const rawSize = new THREE.Vector3();
+  rawBox.getSize(rawSize);
+  const scale = rawSize.y > 0.0001 ? targetHeight / rawSize.y : 1;
+  source.scale.multiplyScalar(scale);
+
+  wrapper.updateMatrixWorld(true);
+  const scaledBox = new THREE.Box3().setFromObject(wrapper);
+  const center = new THREE.Vector3();
+  scaledBox.getCenter(center);
+  source.position.x -= center.x;
+  source.position.z -= center.z;
+  source.position.y -= scaledBox.min.y;
+  wrapper.updateMatrixWorld(true);
+  return wrapper;
+}
+
+function loadGardenPlantCatalog(maxAnisotropy: number): Promise<GardenPlantCatalog> {
+  if (!gardenPlantCatalogPromise) {
+    const loader = new GLTFLoader();
+    gardenPlantCatalogPromise = Promise.all([
+      loader.loadAsync(ORCHID_GLB_URL),
+      loader.loadAsync(PEACE_LILIES_GLB_URL),
+      loader.loadAsync(PLANT_PACK_GLB_URL),
+    ]).then(([orchidGltf, peaceGltf, packGltf]) => {
+      // 1. Orchid template
+      const orchidRaw = orchidGltf.scene;
+      prepareLoadedGltfMaterials(orchidRaw, maxAnisotropy, 0.72);
+      const orchid = normalizeGroundedPlantTemplate(orchidRaw, 0.92);
+
+      // 2. Peace Lilies template (strip ceramic Vase_0 so lilies root straight in the soil bed)
+      const peaceRaw = peaceGltf.scene;
+      const toRemovePeace: THREE.Object3D[] = [];
+      peaceRaw.traverse((obj) => {
+        if (/vase/i.test(obj.name)) {
+          toRemovePeace.push(obj);
+        } else if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          if (mats.some((m) => m && (/^vase$/i.test(m.name) || /^ground$/i.test(m.name)))) {
+            toRemovePeace.push(obj);
+          }
+        }
+      });
+      toRemovePeace.forEach((obj) => obj.parent?.remove(obj));
+      prepareLoadedGltfMaterials(peaceRaw, maxAnisotropy, 0.7);
+      const peace_lily = normalizeGroundedPlantTemplate(peaceRaw, 0.88);
+
+      // 3. Plant Pack (extract plant_06..plant_10 without tin pots)
+      const packRoot = packGltf.scene;
+      prepareLoadedGltfMaterials(packRoot, maxAnisotropy, 0.72);
+      const extractPackPlant = (plantName: string, height: number): THREE.Group => {
+        const found = packRoot.getObjectByName(plantName);
+        if (!found) {
+          return new THREE.Group();
+        }
+        const cloned = found.clone(true);
+        return normalizeGroundedPlantTemplate(cloned, height);
+      };
+
+      return {
+        orchid,
+        peace_lily,
+        pack_06: extractPackPlant('plant_06', 0.78),
+        pack_07: extractPackPlant('plant_07', 0.86),
+        pack_08: extractPackPlant('plant_08', 0.82),
+        pack_09: extractPackPlant('plant_09', 0.96),
+        pack_10: extractPackPlant('plant_10', 0.9),
+      };
+    });
+  }
+  return gardenPlantCatalogPromise;
+}
+
+function buildCurvedLeafBladeGeometry(
+  length: number,
+  width: number,
+  archDrop: number,
+  vFold = 0.018
+): THREE.BufferGeometry {
+  const segs = 5;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const z = t * length;
+    const y = Math.sin(t * Math.PI * 0.72) * (length * 0.34) - t * t * archDrop;
+    const w = width * Math.sin(Math.pow(t, 0.58) * Math.PI * 0.92);
+    const fold = vFold * (1 - t * 0.65);
+
+    positions.push(-w * 0.5, y + fold, z);
+    positions.push(0, y, z);
+    positions.push(w * 0.5, y + fold, z);
+
+    uvs.push(0, t);
+    uvs.push(0.5, t);
+    uvs.push(1, t);
+  }
+
+  for (let i = 0; i < segs; i++) {
+    const row = i * 3;
+    const next = (i + 1) * 3;
+    indices.push(row + 0, next + 0, row + 1);
+    indices.push(row + 1, next + 0, next + 1);
+    indices.push(row + 1, next + 1, row + 2);
+    indices.push(row + 2, next + 1, next + 2);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 export function addContactShadow(
@@ -5438,215 +5597,597 @@ export function createIndoorPlant(
   return group;
 }
 
+interface TreeMaterialBundle {
+  barkMat: THREE.MeshStandardMaterial;
+  sprigMats: Record<TreeSprigTone, THREE.MeshStandardMaterial>;
+}
+
+const treeMaterialCache = new WeakMap<SharedModelAssets, TreeMaterialBundle>();
+
+function getTreeMaterialBundle(assets: SharedModelAssets): TreeMaterialBundle {
+  const existing = treeMaterialCache.get(assets);
+  if (existing) return existing;
+
+  const barkTex = createMottledTreeBarkTextures(assets.maxAnisotropy);
+  const barkMat = new THREE.MeshStandardMaterial({
+    map: barkTex.map,
+    bumpMap: barkTex.bumpMap,
+    bumpScale: 0.026,
+    roughness: 0.9,
+    metalness: 0.02,
+  });
+
+  const makeSprigMat = (tone: TreeSprigTone) =>
+    new THREE.MeshStandardMaterial({
+      map: createTreeLeafSprigTexture(tone, assets.maxAnisotropy),
+      alphaTest: 0.42,
+      side: THREE.DoubleSide,
+      roughness: 0.68,
+      metalness: 0.03,
+    });
+
+  const bundle: TreeMaterialBundle = {
+    barkMat,
+    sprigMats: {
+      woodland: makeSprigMat('woodland'),
+      willow: makeSprigMat('willow'),
+      plum_oak: makeSprigMat('plum_oak'),
+      evergreen: makeSprigMat('evergreen'),
+    },
+  };
+  treeMaterialCache.set(assets, bundle);
+  return bundle;
+}
+
+function createTreeRng(seed: number) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildTaperedBranchGeometry(
+  curve: THREE.CatmullRomCurve3,
+  rStart: number,
+  rEnd: number,
+  tubularSegments: number,
+  radialSegments: number
+): THREE.BufferGeometry {
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const pt = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const vertex = new THREE.Vector3();
+  const curveLen = Math.max(0.5, curve.getLength());
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const u = i / tubularSegments;
+    curve.getPointAt(u, pt);
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    const radius = rStart + (rEnd - rStart) * Math.pow(u, 0.85);
+
+    for (let j = 0; j <= radialSegments; j++) {
+      const v = (j / radialSegments) * Math.PI * 2;
+      const sin = Math.sin(v);
+      const cos = -Math.cos(v);
+
+      normal.x = cos * N.x + sin * B.x;
+      normal.y = cos * N.y + sin * B.y;
+      normal.z = cos * N.z + sin * B.z;
+      normal.normalize();
+
+      vertex.x = pt.x + radius * normal.x;
+      vertex.y = pt.y + radius * normal.y;
+      vertex.z = pt.z + radius * normal.z;
+
+      positions.push(vertex.x, vertex.y, vertex.z);
+      normals.push(normal.x, normal.y, normal.z);
+      uvs.push(j / radialSegments, u * (curveLen * 0.55));
+    }
+  }
+
+  const stride = radialSegments + 1;
+  for (let i = 0; i < tubularSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d);
+      indices.push(b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
+function mergeIndexedGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  let vertexOffset = 0;
+
+  for (const g of geos) {
+    const pos = g.attributes.position;
+    const norm = g.attributes.normal;
+    const uv = g.attributes.uv;
+    for (let i = 0; i < pos.count; i++) {
+      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      normals.push(norm.getX(i), norm.getY(i), norm.getZ(i));
+      uvs.push(uv.getX(i), uv.getY(i));
+    }
+    const idx = g.getIndex();
+    if (idx) {
+      for (let i = 0; i < idx.count; i++) {
+        indices.push(idx.getX(i) + vertexOffset);
+      }
+    }
+    vertexOffset += pos.count;
+    g.dispose();
+  }
+
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  merged.setIndex(indices);
+  return merged;
+}
+
+interface LeafCardSpec {
+  pos: [number, number, number];
+  dir: [number, number, number];
+  width: number;
+  length: number;
+  roll: number;
+  foldAngle: number;
+  crossed?: boolean;
+}
+
+function buildFoldedLeafClusterGeometry(
+  cards: LeafCardSpec[],
+  canopyCenter: THREE.Vector3
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const origin = new THREE.Vector3();
+  const dirVec = new THREE.Vector3();
+  const upRef = new THREE.Vector3(0, 1, 0);
+  const sideAxis = new THREE.Vector3();
+  const liftAxis = new THREE.Vector3();
+  const vPt = new THREE.Vector3();
+  const nVec = new THREE.Vector3();
+
+  const appendFoldedBlade = (
+    c: LeafCardSpec,
+    extraRoll: number
+  ) => {
+    origin.set(c.pos[0], c.pos[1], c.pos[2]);
+    dirVec.set(c.dir[0], c.dir[1], c.dir[2]).normalize();
+
+    if (Math.abs(dirVec.dot(upRef)) > 0.94) {
+      sideAxis.set(1, 0, 0).cross(dirVec).normalize();
+    } else {
+      sideAxis.copy(upRef).cross(dirVec).normalize();
+    }
+    liftAxis.copy(dirVec).cross(sideAxis).normalize();
+
+    const totalRoll = c.roll + extraRoll;
+    const cosR = Math.cos(totalRoll);
+    const sinR = Math.sin(totalRoll);
+    const right = sideAxis.clone().multiplyScalar(cosR).addScaledVector(liftAxis, sinR).normalize();
+    const foldUp = liftAxis.clone().multiplyScalar(cosR).addScaledVector(sideAxis, -sinR).normalize();
+
+    const halfW = c.width * 0.5;
+    const foldLift = Math.sin(c.foldAngle) * halfW;
+    const wingOut = Math.cos(c.foldAngle) * halfW;
+
+    // 6 vertices forming a crisp V-folded botanical sprig quad (base-left, base-mid, base-right, tip-left, tip-mid, tip-right)
+    const offsets: Array<{ f: number; r: number; u: number; uvx: number; uvy: number }> = [
+      { f: 0, r: -wingOut, u: foldLift, uvx: 0.02, uvy: 0.02 },
+      { f: 0, r: 0, u: 0, uvx: 0.5, uvy: 0.02 },
+      { f: 0, r: wingOut, u: foldLift, uvx: 0.98, uvy: 0.02 },
+      { f: c.length, r: -wingOut, u: foldLift, uvx: 0.02, uvy: 0.98 },
+      { f: c.length, r: 0, u: 0, uvx: 0.5, uvy: 0.98 },
+      { f: c.length, r: wingOut, u: foldLift, uvx: 0.98, uvy: 0.98 },
+    ];
+
+    const baseIdx = positions.length / 3;
+    offsets.forEach((o) => {
+      vPt
+        .copy(origin)
+        .addScaledVector(dirVec, o.f)
+        .addScaledVector(right, o.r)
+        .addScaledVector(foldUp, o.u);
+      positions.push(vPt.x, vPt.y, vPt.z);
+
+      // Soft outward + upward spherical botanical normal for cohesive canopy shading
+      nVec.copy(vPt).sub(canopyCenter);
+      nVec.y += 0.75;
+      if (nVec.lengthSq() < 0.001) nVec.set(0, 1, 0);
+      nVec.normalize();
+      normals.push(nVec.x, nVec.y, nVec.z);
+      uvs.push(o.uvx, o.uvy);
+    });
+
+    indices.push(
+      baseIdx + 0, baseIdx + 1, baseIdx + 3,
+      baseIdx + 1, baseIdx + 4, baseIdx + 3,
+      baseIdx + 1, baseIdx + 2, baseIdx + 4,
+      baseIdx + 2, baseIdx + 5, baseIdx + 4
+    );
+  };
+
+  cards.forEach((c) => {
+    appendFoldedBlade(c, 0);
+    if (c.crossed) {
+      appendFoldedBlade(c, Math.PI * 0.5);
+    }
+  });
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
+export function createPerimeterTreeTemplates(assets: SharedModelAssets) {
+  const { barkMat, sprigMats } = getTreeMaterialBundle(assets);
+  const rand = createTreeRng(7703);
+
+  const trunkCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.08, 1.35, 0.04),
+    new THREE.Vector3(-0.06, 2.7, -0.05),
+    new THREE.Vector3(0.05, 4.1, 0.02),
+  ]);
+  const branchSpecs: Array<[THREE.Vector3, THREE.Vector3, THREE.Vector3, number]> = [
+    [new THREE.Vector3(0.02, 2.1, 0), new THREE.Vector3(0.65, 3.0, 0.48), new THREE.Vector3(1.25, 3.85, 0.88), 0.09],
+    [new THREE.Vector3(-0.04, 2.4, -0.03), new THREE.Vector3(-0.68, 3.3, 0.42), new THREE.Vector3(-1.3, 4.2, 0.72), 0.085],
+    [new THREE.Vector3(-0.02, 2.65, -0.04), new THREE.Vector3(0.32, 3.55, -0.68), new THREE.Vector3(0.72, 4.45, -1.28), 0.08],
+    [new THREE.Vector3(0.01, 2.95, 0), new THREE.Vector3(-0.45, 3.9, -0.55), new THREE.Vector3(-0.92, 4.75, -1.05), 0.075],
+    [new THREE.Vector3(0.04, 3.6, 0.02), new THREE.Vector3(0.18, 4.55, 0.14), new THREE.Vector3(0.28, 5.35, 0.2), 0.07],
+  ];
+
+  const barkParts: THREE.BufferGeometry[] = [
+    buildTaperedBranchGeometry(trunkCurve, 0.25, 0.08, 10, 7),
+  ];
+  const cards: LeafCardSpec[] = [];
+
+  branchSpecs.forEach(([p0, p1, p2, r0]) => {
+    const bCurve = new THREE.CatmullRomCurve3([p0, p1, p2]);
+    barkParts.push(buildTaperedBranchGeometry(bCurve, r0, 0.028, 6, 6));
+
+    for (let c = 0; c < 10; c++) {
+      const ang = (c / 10) * Math.PI * 2 + rand() * 0.5;
+      const rad = 0.2 + rand() * 0.72;
+      const anchor = bCurve.getPoint(0.55 + rand() * 0.45);
+      const dx = Math.cos(ang);
+      const dz = Math.sin(ang);
+      cards.push({
+        pos: [anchor.x + dx * rad * 0.35, anchor.y + (rand() - 0.35) * 0.5, anchor.z + dz * rad * 0.35],
+        dir: [dx * 0.78, 0.42 + rand() * 0.45, dz * 0.78],
+        width: 1.05 + rand() * 0.35,
+        length: 1.15 + rand() * 0.38,
+        roll: (rand() - 0.5) * 0.9,
+        foldAngle: 0.44 + rand() * 0.18,
+        crossed: c % 3 === 0,
+      });
+    }
+  });
+
+  const trunkGeo = mergeIndexedGeometries(barkParts);
+  const canopyGeo = buildFoldedLeafClusterGeometry(cards, new THREE.Vector3(0, 4.3, 0));
+
+  return {
+    trunkGeo,
+    barkMat,
+    canopyGeo,
+    canopyMat: sprigMats.woodland,
+  };
+}
+
 export function createOutdoorTree(
   species: 'willow' | 'cypress' | 'gothic_oak',
   assets: SharedModelAssets
 ): THREE.Group {
   const group = new THREE.Group();
-
-  const barkMat = new THREE.MeshStandardMaterial({
-    color: 0x2f2620,
-    roughness: 0.92,
-    metalness: 0.0,
-  });
+  const { barkMat, sprigMats } = getTreeMaterialBundle(assets);
 
   if (species === 'willow') {
-    // Graceful Gothic Weeping Willow with cascading silver-sage foliage drapes
-    const canopyMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4d3e,
-      roughness: 0.78,
-    });
-    const drapeMat = new THREE.MeshStandardMaterial({
-      color: 0x4b6251,
-      roughness: 0.74,
-      side: THREE.DoubleSide,
-    });
-
-    const rootFlare = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.42, 0.55, 10),
-      barkMat
-    );
-    rootFlare.position.y = 0.27;
-    rootFlare.castShadow = true;
-    group.add(rootFlare);
-
+    // Graceful Weeping Willow with crooked tapered bark limbs and lacy drooping sprig cards
+    const rand = createTreeRng(2107);
     const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.4, 0),
-      new THREE.Vector3(0.14, 1.3, 0.06),
-      new THREE.Vector3(-0.08, 2.25, -0.05),
-      new THREE.Vector3(0.04, 2.95, 0.02),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.14, 1.05, 0.06),
+      new THREE.Vector3(-0.08, 2.05, -0.05),
+      new THREE.Vector3(0.05, 2.85, 0.03),
     ]);
     const trunk = new THREE.Mesh(
-      new THREE.TubeGeometry(trunkCurve, 16, 0.16, 9, false),
+      buildTaperedBranchGeometry(trunkCurve, 0.28, 0.11, 14, 9),
       barkMat
     );
     trunk.castShadow = true;
+    trunk.receiveShadow = true;
     group.add(trunk);
 
     const branchEnds: Array<[number, number, number]> = [
-      [1.25, 3.25, 0.65],
-      [-1.18, 3.15, 0.55],
-      [0.35, 3.45, -1.15],
-      [-0.45, 3.35, -0.95],
-      [0.1, 3.75, 0.2],
+      [1.35, 3.35, 0.72],
+      [-1.28, 3.25, 0.62],
+      [0.42, 3.55, -1.25],
+      [-0.55, 3.45, -1.05],
+      [0.12, 3.95, 0.18],
     ];
+
+    const crownCards: LeafCardSpec[] = [];
+    const drapeCards: LeafCardSpec[] = [];
+
     branchEnds.forEach((end, idx) => {
       const bCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 2.35, 0),
-        new THREE.Vector3(end[0] * 0.55, end[1] + 0.18, end[2] * 0.55),
+        new THREE.Vector3(0.02, 2.1, 0),
+        new THREE.Vector3(end[0] * 0.56, end[1] + 0.22, end[2] * 0.56),
         new THREE.Vector3(end[0], end[1], end[2]),
       ]);
       const limb = new THREE.Mesh(
-        new THREE.TubeGeometry(bCurve, 12, 0.065, 7, false),
+        buildTaperedBranchGeometry(bCurve, 0.095, 0.032, 10, 7),
         barkMat
       );
       limb.castShadow = true;
+      limb.receiveShadow = true;
       group.add(limb);
 
-      const crown = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.95, 1),
-        canopyMat
-      );
-      crown.scale.set(1.25, 0.68, 1.15);
-      crown.position.set(end[0], end[1] + 0.15, end[2]);
-      crown.castShadow = true;
-      group.add(crown);
+      // Airy upper canopy sprays along each limb
+      for (let c = 0; c < 11; c++) {
+        const ang = (c / 11) * Math.PI * 2 + idx * 0.7;
+        const anchor = bCurve.getPoint(0.45 + (c % 4) * 0.17);
+        const dx = Math.cos(ang);
+        const dz = Math.sin(ang);
+        crownCards.push({
+          pos: [anchor.x + dx * 0.16, anchor.y + 0.06, anchor.z + dz * 0.16],
+          dir: [dx * 0.76, 0.36 + rand() * 0.42, dz * 0.76],
+          width: 0.92 + rand() * 0.3,
+          length: 1.02 + rand() * 0.32,
+          roll: (rand() - 0.5) * 0.85,
+          foldAngle: 0.44 + rand() * 0.18,
+          crossed: c % 2 === 0,
+        });
+      }
 
-      // Graceful curved weeping willow vine strands (soft, no sharp spikes)
-      for (let d = 0; d < 4; d++) {
-        const ang = (d / 4) * Math.PI * 2 + idx * 0.6;
-        const dx = end[0] + Math.cos(ang) * 0.56;
-        const dz = end[2] + Math.sin(ang) * 0.56;
-        const drapeLen = 1.25 + ((idx + d) % 3) * 0.28;
-        const vineCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(end[0] + Math.cos(ang) * 0.36, end[1] + 0.12, end[2] + Math.sin(ang) * 0.36),
-          new THREE.Vector3(dx, end[1] - drapeLen * 0.35, dz),
-          new THREE.Vector3(dx * 1.03, end[1] - drapeLen * 0.72, dz * 1.03),
-          new THREE.Vector3(dx * 0.99, end[1] - drapeLen, dz * 0.99),
-        ]);
-        const strand = new THREE.Mesh(
-          new THREE.TubeGeometry(vineCurve, 10, 0.028, 6, false),
-          drapeMat
-        );
-        strand.castShadow = true;
-        group.add(strand);
-
-        // Soft rounded foliage puffs along the weeping vine
-        for (let f = 0; f < 3; f++) {
-          const t = 0.25 + f * 0.3;
-          const pt = vineCurve.getPoint(t);
-          const puff = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.11 - f * 0.015, 1),
-            drapeMat
-          );
-          puff.scale.set(0.9, 1.35, 0.9);
-          puff.position.copy(pt);
-          group.add(puff);
-        }
+      // Delicate cascading willow drapes built from crossed/folded vertical sprig cards
+      for (let d = 0; d < 12; d++) {
+        const ang = (d / 12) * Math.PI * 2 + idx * 0.45;
+        const dist = 0.38 + (d % 3) * 0.24;
+        const sx = end[0] + Math.cos(ang) * dist;
+        const sz = end[2] + Math.sin(ang) * dist;
+        const sy = end[1] + 0.08 - (d % 2) * 0.25;
+        drapeCards.push({
+          pos: [sx, sy, sz],
+          dir: [Math.cos(ang) * 0.14, -1, Math.sin(ang) * 0.14],
+          width: 0.58 + rand() * 0.22,
+          length: 1.55 + rand() * 0.65,
+          roll: ang,
+          foldAngle: 0.48,
+          crossed: d % 2 === 0,
+        });
       }
     });
 
+    const crownMesh = new THREE.Mesh(
+      buildFoldedLeafClusterGeometry(crownCards, new THREE.Vector3(0, 3.65, 0)),
+      sprigMats.willow
+    );
+    crownMesh.castShadow = true;
+    crownMesh.receiveShadow = true;
+    group.add(crownMesh);
+
+    const drapeMesh = new THREE.Mesh(
+      buildFoldedLeafClusterGeometry(drapeCards, new THREE.Vector3(0, 2.75, 0)),
+      sprigMats.willow
+    );
+    drapeMesh.castShadow = true;
+    drapeMesh.receiveShadow = true;
+    group.add(drapeMesh);
+
     addContactShadow(group, assets.contactShadowTex, 2.2, 2.2);
   } else if (species === 'gothic_oak') {
-    // Twisted dark-bark sculptural tree with deep plum-crimson & midnight foliage
-    const darkLeafMat = new THREE.MeshStandardMaterial({
-      color: 0x3b1f29,
-      roughness: 0.78,
-    });
-    const mossLeafMat = new THREE.MeshStandardMaterial({
-      color: 0x2b3e2e,
-      roughness: 0.8,
-    });
-
-    const rootBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.22, 0.38, 0.48, 10),
-      barkMat
-    );
-    rootBase.position.y = 0.24;
-    rootBase.castShadow = true;
-    group.add(rootBase);
-
+    // Directly inspired by tree_low_poly_lowpoly.glb: slender crooked mottled-bark branches + lacy folded leaf-sprig crown
+    const rand = createTreeRng(5129);
     const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.3, 0),
-      new THREE.Vector3(-0.12, 1.15, 0.08),
-      new THREE.Vector3(0.08, 2.0, -0.04),
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(-0.1, 0.95, 0.06),
+      new THREE.Vector3(0.08, 2.05, -0.05),
+      new THREE.Vector3(-0.04, 3.15, 0.04),
     ]);
     const trunk = new THREE.Mesh(
-      new THREE.TubeGeometry(trunkCurve, 14, 0.15, 9, false),
+      buildTaperedBranchGeometry(trunkCurve, 0.25, 0.085, 14, 9),
       barkMat
     );
     trunk.castShadow = true;
+    trunk.receiveShadow = true;
     group.add(trunk);
 
-    const branches = [
-      { end: [0.9, 2.75, 0.45], r: 0.92 },
-      { end: [-0.88, 2.85, 0.35], r: 0.88 },
-      { end: [0.1, 3.15, -0.78], r: 0.94 },
-      { end: [0, 3.45, 0.1], r: 1.02 },
+    const primaryLimbs: Array<[THREE.Vector3, THREE.Vector3, THREE.Vector3, number]> = [
+      [new THREE.Vector3(0.02, 1.85, 0), new THREE.Vector3(0.68, 2.55, 0.42), new THREE.Vector3(1.32, 3.35, 0.78), 0.088],
+      [new THREE.Vector3(-0.03, 2.05, 0.02), new THREE.Vector3(-0.74, 2.78, 0.36), new THREE.Vector3(-1.38, 3.55, 0.68), 0.085],
+      [new THREE.Vector3(0.03, 2.25, -0.04), new THREE.Vector3(0.32, 3.05, -0.72), new THREE.Vector3(0.75, 3.85, -1.28), 0.082],
+      [new THREE.Vector3(-0.04, 2.48, -0.02), new THREE.Vector3(-0.48, 3.35, -0.58), new THREE.Vector3(-0.98, 4.15, -1.05), 0.078],
+      [new THREE.Vector3(0.0, 2.72, 0.03), new THREE.Vector3(0.45, 3.72, -0.14), new THREE.Vector3(0.86, 4.55, -0.25), 0.072],
+      [new THREE.Vector3(-0.03, 2.95, 0.04), new THREE.Vector3(-0.22, 3.95, 0.35), new THREE.Vector3(-0.36, 4.95, 0.58), 0.068],
     ];
-    branches.forEach((b, idx) => {
-      const bCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 1.8, 0),
-        new THREE.Vector3(b.end[0] * 0.6, b.end[1] - 0.35, b.end[2] * 0.6),
-        new THREE.Vector3(b.end[0], b.end[1], b.end[2]),
-      ]);
+
+    const outerCards: LeafCardSpec[] = [];
+    const innerCards: LeafCardSpec[] = [];
+
+    primaryLimbs.forEach(([p0, p1, p2, r0], idx) => {
+      const bCurve = new THREE.CatmullRomCurve3([p0, p1, p2]);
       const limb = new THREE.Mesh(
-        new THREE.TubeGeometry(bCurve, 10, 0.07, 7, false),
+        buildTaperedBranchGeometry(bCurve, r0, 0.026, 9, 7),
         barkMat
       );
       limb.castShadow = true;
+      limb.receiveShadow = true;
       group.add(limb);
 
-      const canopy = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(b.r, 1),
-        idx % 2 === 0 ? darkLeafMat : mossLeafMat
+      // Forked secondary twig off each primary limb
+      const forkStart = bCurve.getPoint(0.54);
+      const sideSign = idx % 2 === 0 ? 1 : -1;
+      const forkMid = new THREE.Vector3(
+        forkStart.x + sideSign * 0.25,
+        forkStart.y + 0.42,
+        forkStart.z - sideSign * 0.22
       );
-      canopy.scale.set(1.18, 0.72, 1.05);
-      canopy.position.set(b.end[0], b.end[1] + 0.15, b.end[2]);
-      canopy.castShadow = true;
-      canopy.receiveShadow = true;
-      group.add(canopy);
+      const forkEnd = new THREE.Vector3(
+        forkStart.x + sideSign * 0.58,
+        forkStart.y + 0.78,
+        forkStart.z - sideSign * 0.44
+      );
+      const twigCurve = new THREE.CatmullRomCurve3([forkStart, forkMid, forkEnd]);
+      const twig = new THREE.Mesh(
+        buildTaperedBranchGeometry(twigCurve, r0 * 0.52, 0.016, 6, 5),
+        barkMat
+      );
+      twig.castShadow = true;
+      group.add(twig);
+
+      // Airy outer woodland sprig cards clustered around limb and fork tips
+      for (let c = 0; c < 11; c++) {
+        const useFork = c >= 7;
+        const srcCurve = useFork ? twigCurve : bCurve;
+        const anchor = srcCurve.getPoint(0.55 + rand() * 0.45);
+        const ang = (c / 11) * Math.PI * 2 + rand() * 0.55;
+        const dx = Math.cos(ang);
+        const dz = Math.sin(ang);
+        outerCards.push({
+          pos: [anchor.x + dx * 0.14, anchor.y + (rand() - 0.35) * 0.24, anchor.z + dz * 0.14],
+          dir: [dx * 0.82, 0.36 + rand() * 0.52, dz * 0.82],
+          width: 0.88 + rand() * 0.32,
+          length: 1.02 + rand() * 0.34,
+          roll: (rand() - 0.5) * 0.9,
+          foldAngle: 0.42 + rand() * 0.2,
+          crossed: c % 3 === 0,
+        });
+      }
+
+      // Deeper interior plum-olive sprigs for rich tonal contrast
+      for (let c = 0; c < 9; c++) {
+        const anchor = bCurve.getPoint(0.4 + rand() * 0.5);
+        const ang = (c / 9) * Math.PI * 2 + idx * 0.8 + rand() * 0.4;
+        const dx = Math.cos(ang);
+        const dz = Math.sin(ang);
+        innerCards.push({
+          pos: [anchor.x + dx * 0.08, anchor.y + (rand() - 0.45) * 0.22, anchor.z + dz * 0.08],
+          dir: [dx * 0.72, 0.28 + rand() * 0.48, dz * 0.72],
+          width: 0.82 + rand() * 0.28,
+          length: 0.95 + rand() * 0.28,
+          roll: (rand() - 0.5) * 1.1,
+          foldAngle: 0.48 + rand() * 0.16,
+          crossed: c % 2 === 0,
+        });
+      }
     });
 
-    addContactShadow(group, assets.contactShadowTex, 1.85, 1.85);
+    const canopyCenter = new THREE.Vector3(0, 3.9, 0);
+    const outerMesh = new THREE.Mesh(
+      buildFoldedLeafClusterGeometry(outerCards, canopyCenter),
+      sprigMats.woodland
+    );
+    outerMesh.castShadow = true;
+    outerMesh.receiveShadow = true;
+    group.add(outerMesh);
+
+    const innerMesh = new THREE.Mesh(
+      buildFoldedLeafClusterGeometry(innerCards, canopyCenter),
+      sprigMats.plum_oak
+    );
+    innerMesh.castShadow = true;
+    innerMesh.receiveShadow = true;
+    group.add(innerMesh);
+
+    addContactShadow(group, assets.contactShadowTex, 1.95, 1.95);
   } else {
-    // Tall Organic Gothic Cypress with soft rounded foliage clusters (no spiky cones)
-    const cypressMat = new THREE.MeshStandardMaterial({
-      color: 0x1e2e20,
-      roughness: 0.84,
-    });
+    // Tall slender columnar tree with tapered mottled trunk and airy upward evergreen sprig layers
+    const rand = createTreeRng(6311);
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.04, 1.6, 0.02),
+      new THREE.Vector3(-0.04, 3.4, -0.02),
+      new THREE.Vector3(0.02, 5.45, 0),
+    ]);
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.24, 1.2, 10),
+      buildTaperedBranchGeometry(trunkCurve, 0.21, 0.04, 14, 8),
       barkMat
     );
-    trunk.position.y = 0.6;
     trunk.castShadow = true;
+    trunk.receiveShadow = true;
     group.add(trunk);
 
-    const tiers = [
-      { y: 1.65, r: 0.64, sy: 1.45 },
-      { y: 2.55, r: 0.56, sy: 1.55 },
-      { y: 3.45, r: 0.45, sy: 1.55 },
-      { y: 4.25, r: 0.34, sy: 1.5 },
-      { y: 4.95, r: 0.22, sy: 1.4 },
-    ];
-    tiers.forEach((t, idx) => {
-      const puff = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(t.r, 2),
-        cypressMat
-      );
-      puff.scale.set(1.0, t.sy, 1.0);
-      puff.position.set(
-        Math.sin(idx * 1.4) * 0.05,
-        t.y,
-        Math.cos(idx * 1.4) * 0.05
-      );
-      puff.rotation.y = idx * 0.8;
-      puff.castShadow = true;
-      puff.receiveShadow = true;
-      group.add(puff);
-    });
-    addContactShadow(group, assets.contactShadowTex, 0.95, 0.95);
+    const cards: LeafCardSpec[] = [];
+    const tierCount = 14;
+    for (let t = 0; t < tierCount; t++) {
+      const frac = t / (tierCount - 1);
+      const y = 1.45 + frac * 4.25;
+      const tierRadius = 0.78 * Math.pow(1 - frac * 0.78, 0.85);
+      const cardsInTier = Math.max(4, Math.round(9 - frac * 4.5));
+
+      if (t % 2 === 0 && frac < 0.82) {
+        const bAng = t * 2.1;
+        const bCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, y - 0.15, 0),
+          new THREE.Vector3(Math.cos(bAng) * tierRadius * 0.45, y + 0.15, Math.sin(bAng) * tierRadius * 0.45),
+          new THREE.Vector3(Math.cos(bAng) * tierRadius * 0.78, y + 0.45, Math.sin(bAng) * tierRadius * 0.78),
+        ]);
+        const bMesh = new THREE.Mesh(
+          buildTaperedBranchGeometry(bCurve, 0.045 * (1 - frac * 0.5), 0.014, 5, 5),
+          barkMat
+        );
+        bMesh.castShadow = true;
+        group.add(bMesh);
+      }
+
+      for (let c = 0; c < cardsInTier; c++) {
+        const ang = (c / cardsInTier) * Math.PI * 2 + t * 0.75 + rand() * 0.3;
+        const dx = Math.cos(ang);
+        const dz = Math.sin(ang);
+        cards.push({
+          pos: [dx * (tierRadius * 0.22), y + (rand() - 0.5) * 0.16, dz * (tierRadius * 0.22)],
+          dir: [dx * 0.54, 0.78 + rand() * 0.35, dz * 0.54],
+          width: (0.76 - frac * 0.26) + rand() * 0.14,
+          length: (0.94 - frac * 0.28) + rand() * 0.18,
+          roll: (rand() - 0.5) * 0.7,
+          foldAngle: 0.46 + rand() * 0.16,
+          crossed: c % 2 === 0,
+        });
+      }
+    }
+
+    const crownMesh = new THREE.Mesh(
+      buildFoldedLeafClusterGeometry(cards, new THREE.Vector3(0, 3.6, 0)),
+      sprigMats.evergreen
+    );
+    crownMesh.castShadow = true;
+    crownMesh.receiveShadow = true;
+    group.add(crownMesh);
+
+    addContactShadow(group, assets.contactShadowTex, 1.05, 1.05);
   }
 
   return group;
@@ -5704,24 +6245,39 @@ export function createGothicRoseBush(
     group.add(spire);
   }
 
-  // Bush foliage mound + thorny climbing vines
-  const foliageCoords = [
-    [0, 0.3, 0, 0.36],
-    [-0.22, 0.25, 0.14, 0.26],
-    [0.22, 0.27, -0.12, 0.27],
-    [0.05, 0.58, 0.08, 0.24],
-    [-0.08, 0.85, -0.04, 0.19],
-  ];
-  foliageCoords.forEach(([fx, fy, fz, fr]) => {
-    const cluster = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(fr, 1),
-      leafMat
+  // Organic climbing rose stems & arched serrated leaf sprays (replacing blocky foliage spheres)
+  const leafBladeGeo = buildCurvedLeafBladeGeometry(0.32, 0.13, 0.14, 0.015);
+  const sprayCount = withObelisk ? 16 : 12;
+  for (let s = 0; s < sprayCount; s++) {
+    const ang = (s / sprayCount) * Math.PI * 2 + s * 0.25;
+    const h = withObelisk ? 0.1 + (s / sprayCount) * 1.12 : 0.08 + (s % 4) * 0.11;
+    const radial = withObelisk && h > 0.5 ? 0.12 : 0.08 + (s % 3) * 0.05;
+    const leaf = new THREE.Mesh(leafBladeGeo, leafMat);
+    leaf.position.set(Math.cos(ang) * radial, h, Math.sin(ang) * radial);
+    leaf.rotation.set(0.18 + (s % 3) * 0.12, -ang + Math.PI / 2, 0);
+    leaf.scale.setScalar(0.85 + (s % 3) * 0.18);
+    leaf.castShadow = true;
+    leaf.receiveShadow = true;
+    group.add(leaf);
+  }
+
+  // Sculpted climbing canes
+  const caneCount = withObelisk ? 4 : 3;
+  for (let c = 0; c < caneCount; c++) {
+    const ang = (c / caneCount) * Math.PI * 2 + 0.35;
+    const h = withObelisk ? 1.38 : 0.58;
+    const caneCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(ang) * 0.05, 0.02, Math.sin(ang) * 0.05),
+      new THREE.Vector3(Math.cos(ang) * 0.18, h * 0.45, Math.sin(ang) * 0.18),
+      new THREE.Vector3(Math.cos(ang + 0.4) * 0.12, h, Math.sin(ang + 0.4) * 0.12),
+    ]);
+    const cane = new THREE.Mesh(
+      buildTaperedBranchGeometry(caneCurve, 0.014, 0.006, 8, 5),
+      stemMat
     );
-    cluster.scale.set(1.15, 0.85, 1.05);
-    cluster.position.set(fx, fy, fz);
-    cluster.castShadow = true;
-    group.add(cluster);
-  });
+    cane.castShadow = true;
+    group.add(cane);
+  }
 
   // Sculpted multi-layered rose blooms
   const bloomCoords = withObelisk
@@ -5734,36 +6290,43 @@ export function createGothicRoseBush(
         [0.0, 0.52, 0.3],
       ]
     : [
-        [0.16, 0.44, 0.22],
-        [-0.2, 0.42, 0.18],
-        [0.22, 0.36, -0.16],
-        [-0.12, 0.48, -0.22],
-        [0.02, 0.58, 0.04],
+        [0.16, 0.36, 0.22],
+        [-0.2, 0.34, 0.18],
+        [0.22, 0.3, -0.16],
+        [-0.12, 0.42, -0.22],
+        [0.02, 0.48, 0.04],
       ];
+
+  const outerPetalCup = new THREE.LatheGeometry(
+    [
+      new THREE.Vector2(0.012, 0),
+      new THREE.Vector2(0.045, 0.015),
+      new THREE.Vector2(0.062, 0.045),
+      new THREE.Vector2(0.054, 0.072),
+    ],
+    10
+  );
 
   bloomCoords.forEach(([bx, by, bz], idx) => {
     const bloom = new THREE.Group();
     bloom.position.set(bx, by, bz);
 
-    const outerCup = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.068, 0),
-      petalMat
-    );
-    outerCup.scale.set(1, 0.78, 1);
+    const outerCup = new THREE.Mesh(outerPetalCup, petalMat);
+    outerCup.rotation.x = 0.25 * (idx % 2 === 0 ? 1 : -1);
     bloom.add(outerCup);
 
     const innerBud = new THREE.Mesh(
-      new THREE.SphereGeometry(0.036, 10, 10),
+      new THREE.SphereGeometry(0.028, 10, 10),
       centerMat
     );
-    innerBud.position.y = 0.025;
+    innerBud.position.y = 0.038;
     bloom.add(innerBud);
 
     const stem = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.008, 0.01, 0.16, 6),
+      new THREE.CylinderGeometry(0.007, 0.009, 0.14, 6),
       stemMat
     );
-    stem.position.y = -0.08;
+    stem.position.y = -0.07;
     stem.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.2;
     bloom.add(stem);
 
@@ -5871,18 +6434,21 @@ export function createGothicUrnPlanter(
       group.add(trumpet);
     }
   } else {
-    // Trailing gothic ivy vines spilling over the urn lip
+    // Trailing gothic ivy rosette & vines spilling over the urn lip
     const ivyMat = new THREE.MeshStandardMaterial({
       color: 0x26422c,
       roughness: 0.52,
+      side: THREE.DoubleSide,
     });
-    const mound = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.28, 1),
-      ivyMat
-    );
-    mound.scale.set(1.1, 0.7, 1.1);
-    mound.position.y = 0.68;
-    group.add(mound);
+    const ivyCrownGeo = buildCurvedLeafBladeGeometry(0.32, 0.14, 0.16, 0.015);
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2;
+      const leaf = new THREE.Mesh(ivyCrownGeo, ivyMat);
+      leaf.position.set(Math.cos(ang) * 0.06, 0.61, Math.sin(ang) * 0.06);
+      leaf.rotation.set(0.18 + (i % 2) * 0.14, -ang + Math.PI / 2, 0);
+      leaf.castShadow = true;
+      group.add(leaf);
+    }
 
     for (let v = 0; v < 6; v++) {
       const ang = (v / 6) * Math.PI * 2;
@@ -5991,3 +6557,619 @@ export function createGalleryBench(assets: SharedModelAssets): THREE.Group {
   addContactShadow(group, assets.contactShadowTex, 1.15, 0.42);
   return group;
 }
+
+export interface MediaScreenHandle {
+  group: THREE.Group;
+  hitProxy: THREE.Mesh;
+  headphoneHitProxy: THREE.Mesh;
+  headphoneGroup: THREE.Group;
+  setHeadphoneActive: (active: boolean) => void;
+  surfaceMesh: THREE.Mesh;
+  surfaceMat: THREE.MeshStandardMaterial;
+  standbyTexture: THREE.Texture;
+  maxW: number;
+  maxH: number;
+}
+
+export function createMediaScreenGroup(
+  exhibit: ExhibitItem,
+  assets: SharedModelAssets
+): MediaScreenHandle {
+  const group = new THREE.Group();
+  const [w, h] = exhibit.artworkSize ?? [1.35, 2.4];
+  const floorY = -exhibit.position[1];
+
+  const matteBlackVelvetMat = new THREE.MeshStandardMaterial({
+    color: 0x09090b,
+    roughness: 0.95,
+    metalness: 0.02,
+  });
+  const satinBlackTrimMat = new THREE.MeshStandardMaterial({
+    color: 0x1b1b1e,
+    roughness: 0.38,
+    metalness: 0.72,
+  });
+  const blackTimberMat = new THREE.MeshStandardMaterial({
+    color: 0x0e0e10,
+    roughness: 0.7,
+    metalness: 0.04,
+  });
+  const wroughtIronMat = new THREE.MeshStandardMaterial({
+    color: 0x121214,
+    roughness: 0.42,
+    metalness: 0.82,
+  });
+
+  // Slim matte-black gallery surround sized tightly around the 9:16 frame
+  const bezelT = 0.055;
+  const oakBorderT = 0.07;
+  const oakSurround = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      w + (bezelT + oakBorderT) * 2,
+      h + (bezelT + oakBorderT) * 2,
+      0.036
+    ),
+    blackTimberMat
+  );
+  oakSurround.position.set(0, 0, 0.01);
+  oakSurround.receiveShadow = true;
+  group.add(oakSurround);
+
+  const backing = new THREE.Mesh(
+    new THREE.BoxGeometry(w + bezelT * 2 + 0.03, h + bezelT * 2 + 0.03, 0.042),
+    matteBlackVelvetMat
+  );
+  backing.position.set(0, 0, 0.02);
+  backing.receiveShadow = true;
+  group.add(backing);
+
+  // Inner satin-black bevel frame bars
+  const topBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(w + bezelT * 2, bezelT, 0.075),
+    satinBlackTrimMat
+  );
+  topBezel.position.set(0, h / 2 + bezelT / 2, 0.042);
+  group.add(topBezel);
+
+  const botBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(w + bezelT * 2, bezelT, 0.075),
+    satinBlackTrimMat
+  );
+  botBezel.position.set(0, -h / 2 - bezelT / 2, 0.042);
+  group.add(botBezel);
+
+  const leftBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(bezelT, h, 0.075),
+    satinBlackTrimMat
+  );
+  leftBezel.position.set(-w / 2 - bezelT / 2, 0, 0.042);
+  group.add(leftBezel);
+
+  const rightBezel = new THREE.Mesh(
+    new THREE.BoxGeometry(bezelT, h, 0.075),
+    satinBlackTrimMat
+  );
+  rightBezel.position.set(w / 2 + bezelT / 2, 0, 0.042);
+  group.add(rightBezel);
+
+  // Ornamental black metal corner bosses
+  [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ].forEach(([sx, sy]) => {
+    const boss = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.042, 0.03, 8),
+      satinBlackTrimMat
+    );
+    boss.rotation.x = Math.PI / 2;
+    boss.position.set(
+      sx * (w / 2 + bezelT + oakBorderT * 0.55),
+      sy * (h / 2 + bezelT + oakBorderT * 0.55),
+      0.034
+    );
+    group.add(boss);
+  });
+
+  // Active projection plane matching [w, h] 9:16 portrait screen
+  const standbyTexture = createMediaScreenStandbyTexture(assets.maxAnisotropy);
+  const surfaceMat = new THREE.MeshStandardMaterial({
+    map: standbyTexture,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: standbyTexture,
+    emissiveIntensity: 0.85,
+    roughness: 0.42,
+    metalness: 0.04,
+  });
+
+  const surfaceMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), surfaceMat);
+  surfaceMesh.scale.set(w, h, 1);
+  surfaceMesh.position.set(0, 0, 0.046);
+  group.add(surfaceMesh);
+
+  // Compact low matte-black plinth beneath the portrait screen
+  const credW = Math.max(1.24, w * 0.94);
+  const credH = 0.34;
+  const credD = 0.32;
+  const credBase = new THREE.Mesh(
+    new THREE.BoxGeometry(credW + 0.06, 0.06, credD + 0.05),
+    wroughtIronMat
+  );
+  credBase.position.set(0, floorY + 0.03, 0.18);
+  credBase.castShadow = true;
+  credBase.receiveShadow = true;
+  group.add(credBase);
+
+  const credBody = new THREE.Mesh(
+    new THREE.BoxGeometry(credW, credH - 0.08, credD),
+    blackTimberMat
+  );
+  credBody.position.set(0, floorY + 0.06 + (credH - 0.08) * 0.5, 0.18);
+  credBody.castShadow = true;
+  credBody.receiveShadow = true;
+  group.add(credBody);
+
+  const credTop = new THREE.Mesh(
+    new THREE.BoxGeometry(credW + 0.06, 0.032, credD + 0.04),
+    satinBlackTrimMat
+  );
+  credTop.position.set(0, floorY + credH - 0.01, 0.18);
+  group.add(credTop);
+
+  // ================= WIRED HEADPHONES ON BLACK WALL HOOK =================
+  const hx = w * 0.5 + 0.36;
+  const hy = -0.34;
+  const headphoneGroup = new THREE.Group();
+  headphoneGroup.position.set(hx, hy, 0);
+  group.add(headphoneGroup);
+
+  const leatherMat = new THREE.MeshStandardMaterial({
+    color: 0x0e0e10,
+    roughness: 0.72,
+    metalness: 0.05,
+  });
+  const earPadMat = new THREE.MeshStandardMaterial({
+    color: 0x09090b,
+    roughness: 0.92,
+    metalness: 0.04,
+  });
+  const cupShellMat = new THREE.MeshStandardMaterial({
+    color: 0x1c1c20,
+    roughness: 0.36,
+    metalness: 0.62,
+  });
+  const cordMat = new THREE.MeshStandardMaterial({
+    color: 0x0e0e10,
+    roughness: 0.78,
+    metalness: 0.12,
+  });
+  const jackLedMat = new THREE.MeshStandardMaterial({
+    color: 0x26262a,
+    emissive: new THREE.Color(0x28282d),
+    emissiveIntensity: 0.35,
+    roughness: 0.25,
+    metalness: 0.2,
+  });
+  const activeHaloMat = new THREE.MeshBasicMaterial({
+    color: 0x8ef0b8,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false,
+  });
+
+  // Black wall backplate + top peg hook
+  const backplate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.28, 0.022),
+    blackTimberMat
+  );
+  backplate.position.set(0, -0.02, 0.011);
+  headphoneGroup.add(backplate);
+
+  const brassPlate = new THREE.Mesh(
+    new THREE.BoxGeometry(0.12, 0.24, 0.014),
+    satinBlackTrimMat
+  );
+  brassPlate.position.set(0, -0.02, 0.024);
+  headphoneGroup.add(brassPlate);
+
+  const hookArm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.016, 0.11, 10),
+    wroughtIronMat
+  );
+  hookArm.rotation.x = Math.PI / 2;
+  hookArm.position.set(0, 0.055, 0.075);
+  headphoneGroup.add(hookArm);
+
+  const hookKnob = new THREE.Mesh(
+    new THREE.SphereGeometry(0.022, 12, 10),
+    satinBlackTrimMat
+  );
+  hookKnob.position.set(0, 0.068, 0.128);
+  headphoneGroup.add(hookKnob);
+
+  // Audio wall jack plate + status jewel + 3.5mm plug just below hook
+  const jackBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.085, 0.095, 0.026),
+    wroughtIronMat
+  );
+  jackBox.position.set(0.04, -0.22, 0.016);
+  headphoneGroup.add(jackBox);
+
+  const jackLed = new THREE.Mesh(
+    new THREE.SphereGeometry(0.012, 10, 10),
+    jackLedMat
+  );
+  jackLed.position.set(0.062, -0.19, 0.03);
+  headphoneGroup.add(jackLed);
+
+  const plugCollar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.014, 0.014, 0.036, 12),
+    satinBlackTrimMat
+  );
+  plugCollar.rotation.x = Math.PI / 2;
+  plugCollar.position.set(0.025, -0.225, 0.044);
+  headphoneGroup.add(plugCollar);
+
+  // Hanging braided audio cable curving from the 3.5mm plug into the headset
+  const cordCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.025, -0.225, 0.06),
+    new THREE.Vector3(0.055, -0.37, 0.085),
+    new THREE.Vector3(0.0, -0.45, 0.092),
+    new THREE.Vector3(-0.07, -0.34, 0.088),
+    new THREE.Vector3(-0.082, -0.17, 0.086),
+  ]);
+  const cordMesh = new THREE.Mesh(
+    new THREE.TubeGeometry(cordCurve, 22, 0.0075, 8, false),
+    cordMat
+  );
+  headphoneGroup.add(cordMesh);
+
+  // Headset hanging cleanly on the wall hook
+  const headsetHolder = new THREE.Group();
+  headsetHolder.position.set(0, 0.052, 0.092);
+  headphoneGroup.add(headsetHolder);
+
+  // Arched stitched leather headband draped over hook
+  const headband = new THREE.Mesh(
+    new THREE.TorusGeometry(0.092, 0.016, 10, 24, Math.PI * 1.12),
+    leatherMat
+  );
+  headband.rotation.z = -Math.PI * 0.06;
+  headband.position.set(0, -0.095, 0);
+  headsetHolder.add(headband);
+
+  // Metallic adjustment yokes & circumaural earcups
+  [-1, 1].forEach((side) => {
+    const yoke = new THREE.Mesh(
+      new THREE.BoxGeometry(0.012, 0.065, 0.016),
+      satinBlackTrimMat
+    );
+    yoke.position.set(side * 0.092, -0.135, 0);
+    headsetHolder.add(yoke);
+
+    const cupShell = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.046, 0.044, 0.028, 18),
+      cupShellMat
+    );
+    cupShell.rotation.z = Math.PI / 2;
+    cupShell.position.set(side * 0.084, -0.185, 0);
+    cupShell.castShadow = true;
+    headsetHolder.add(cupShell);
+
+    const cupTrim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.042, 0.005, 8, 18),
+      satinBlackTrimMat
+    );
+    cupTrim.rotation.y = Math.PI / 2;
+    cupTrim.position.set(side * 0.099, -0.185, 0);
+    headsetHolder.add(cupTrim);
+
+    const earPad = new THREE.Mesh(
+      new THREE.TorusGeometry(0.036, 0.014, 10, 18),
+      earPadMat
+    );
+    earPad.rotation.y = Math.PI / 2;
+    earPad.position.set(side * 0.066, -0.185, 0);
+    headsetHolder.add(earPad);
+  });
+
+  // Subtle wall-mounted active listening ring behind hook backplate
+  const activeHalo = new THREE.Mesh(
+    new THREE.RingGeometry(0.145, 0.165, 32),
+    activeHaloMat
+  );
+  activeHalo.position.set(0, -0.07, 0.028);
+  headphoneGroup.add(activeHalo);
+
+  const headphoneHitProxy = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.56, 0.26),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  headphoneHitProxy.position.set(0, -0.11, 0.08);
+  headphoneHitProxy.userData.headphoneExhibitId = exhibit.id;
+  headphoneHitProxy.layers.enable(1);
+  headphoneGroup.add(headphoneHitProxy);
+
+  function setHeadphoneActive(active: boolean) {
+    if (active) {
+      jackLedMat.color.setHex(0x8ef0b8);
+      jackLedMat.emissive.setHex(0x34d399);
+      jackLedMat.emissiveIntensity = 1.9;
+      activeHaloMat.opacity = 0.65;
+      headsetHolder.position.set(0, 0.065, 0.115);
+      headsetHolder.rotation.x = -0.14;
+    } else {
+      jackLedMat.color.setHex(0x26262a);
+      jackLedMat.emissive.setHex(0x28282d);
+      jackLedMat.emissiveIntensity = 0.35;
+      activeHaloMat.opacity = 0.0;
+      headsetHolder.position.set(0, 0.052, 0.092);
+      headsetHolder.rotation.x = 0;
+    }
+  }
+
+  const hitProxy = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.35, h + 0.35, 0.32),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitProxy.position.set(0, 0, 0.14);
+  hitProxy.userData.exhibitId = exhibit.id;
+  hitProxy.layers.enable(1);
+  group.add(hitProxy);
+
+  return {
+    group,
+    hitProxy,
+    headphoneHitProxy,
+    headphoneGroup,
+    setHeadphoneActive,
+    surfaceMesh,
+    surfaceMat,
+    standbyTexture,
+    maxW: w,
+    maxH: h,
+  };
+}
+
+export function createVelvetLoungeBench(
+  assets: SharedModelAssets,
+  tone: 'oxblood' | 'black' = 'oxblood'
+): THREE.Group {
+  const group = new THREE.Group();
+  const isBlack = tone === 'black';
+  const velvetMat = new THREE.MeshStandardMaterial({
+    color: isBlack ? 0x09090b : 0x3b1219,
+    roughness: 0.92,
+    metalness: 0.02,
+  });
+  const darkOakMat = new THREE.MeshStandardMaterial({
+    color: isBlack ? 0x0e0e10 : 0x1e1510,
+    roughness: 0.68,
+    metalness: 0.04,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: isBlack ? 0x111113 : 0x181615,
+    roughness: 0.38,
+    metalness: 0.84,
+  });
+  const bronzeMat = new THREE.MeshStandardMaterial({
+    color: isBlack ? 0x1c1c20 : 0x5c492c,
+    roughness: 0.34,
+    metalness: 0.78,
+  });
+
+  // Compact gallery museum bench (1.64m wide) with wrought-iron legs & ferrules
+  [
+    [-0.68, -0.24],
+    [0.68, -0.24],
+    [-0.68, 0.24],
+    [0.68, 0.24],
+  ].forEach(([lx, lz]) => {
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.026, 0.02, 0.25, 10),
+      ironMat
+    );
+    leg.position.set(lx, 0.125, lz);
+    leg.castShadow = true;
+    group.add(leg);
+
+    const ferrule = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 0.036, 10),
+      bronzeMat
+    );
+    ferrule.position.set(lx, 0.22, lz);
+    group.add(ferrule);
+  });
+
+  const basePlinth = new THREE.Mesh(
+    new THREE.BoxGeometry(1.64, 0.065, 0.68),
+    darkOakMat
+  );
+  basePlinth.position.y = 0.285;
+  basePlinth.castShadow = true;
+  basePlinth.receiveShadow = true;
+  group.add(basePlinth);
+
+  const cushion = new THREE.Mesh(
+    new THREE.BoxGeometry(1.56, 0.145, 0.62),
+    velvetMat
+  );
+  cushion.position.set(0, 0.39, 0);
+  cushion.castShadow = true;
+  cushion.receiveShadow = true;
+  group.add(cushion);
+
+  addContactShadow(group, assets.contactShadowTex, 0.95, 0.48);
+  return group;
+}
+
+export function createCeilingProjector(): THREE.Group {
+  const group = new THREE.Group();
+  const housingMat = new THREE.MeshStandardMaterial({
+    color: 0x17181c,
+    roughness: 0.42,
+    metalness: 0.65,
+  });
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0x9e7d45,
+    roughness: 0.28,
+    metalness: 0.88,
+  });
+
+  // Ceiling drop column (mounts downwards from ceiling y = +0.75)
+  const mount = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.04, 0.72, 12),
+    housingMat
+  );
+  mount.position.set(0, 0.36, 0);
+  group.add(mount);
+
+  const plate = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.14, 0.03, 16),
+    brassMat
+  );
+  plate.position.set(0, 0.7, 0);
+  group.add(plate);
+
+  // Projector chassis pointing along +X toward the projection screen
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(0.54, 0.17, 0.44),
+    housingMat
+  );
+  body.castShadow = true;
+  group.add(body);
+
+  const lensBarrel = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.068, 0.078, 0.12, 20),
+    brassMat
+  );
+  lensBarrel.rotation.z = Math.PI / 2;
+  lensBarrel.position.set(0.31, 0, 0);
+  group.add(lensBarrel);
+
+  const lensGlow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.056, 20),
+    new THREE.MeshBasicMaterial({ color: 0xe6eefc })
+  );
+  lensGlow.rotation.y = Math.PI / 2;
+  lensGlow.position.set(0.372, 0, 0);
+  group.add(lensGlow);
+
+  return group;
+}
+
+export function createGardenBedPlant(
+  species: GardenBedSpecies,
+  assets: SharedModelAssets,
+  seed = 1
+): THREE.Group {
+  const group = new THREE.Group();
+  const rand = createTreeRng(901 + seed * 37);
+
+  // Build crisp curved-leaf botanical plants ("plants alike") cleanly without polygonal spheres
+  const buildBotanicalRosette = (
+    bladeCount: number,
+    len: number,
+    wid: number,
+    drop: number,
+    leafColor: number,
+    bloomTone?: number
+  ) => {
+    const holder = new THREE.Group();
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: leafColor,
+      roughness: 0.56,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+    const bladeGeo = buildCurvedLeafBladeGeometry(len, wid, drop, 0.016);
+
+    for (let i = 0; i < bladeCount; i++) {
+      const ang = (i / bladeCount) * Math.PI * 2 + (rand() - 0.5) * 0.25;
+      const ring = i % 3;
+      const blade = new THREE.Mesh(bladeGeo, leafMat);
+      blade.position.set(Math.cos(ang) * 0.04, 0.01, Math.sin(ang) * 0.04);
+      blade.rotation.set(
+        -0.25 + ring * 0.24 + (rand() - 0.5) * 0.1,
+        -ang + Math.PI / 2,
+        (rand() - 0.5) * 0.12
+      );
+      const s = 0.76 + (2 - ring) * 0.18 + rand() * 0.12;
+      blade.scale.set(s, s, s);
+      blade.castShadow = true;
+      blade.receiveShadow = true;
+      holder.add(blade);
+    }
+
+    if (bloomTone !== undefined) {
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x2e4526, roughness: 0.65 });
+      const petalMat = new THREE.MeshStandardMaterial({
+        color: bloomTone,
+        roughness: 0.44,
+        side: THREE.DoubleSide,
+      });
+      const spatheGeo = buildCurvedLeafBladeGeometry(0.18, 0.11, 0.04, 0.035);
+      const stemCount = 3;
+      for (let k = 0; k < stemCount; k++) {
+        const ang = (k / stemCount) * Math.PI * 2 + 0.4;
+        const h = len * 0.85 + k * 0.08;
+        const stalkCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(Math.cos(ang) * 0.07, h * 0.55, Math.sin(ang) * 0.07),
+          new THREE.Vector3(Math.cos(ang) * 0.13, h, Math.sin(ang) * 0.13),
+        ]);
+        const stalk = new THREE.Mesh(
+          buildTaperedBranchGeometry(stalkCurve, 0.012, 0.006, 6, 5),
+          stemMat
+        );
+        stalk.castShadow = true;
+        holder.add(stalk);
+
+        const tip = stalkCurve.getPoint(1);
+        for (let p = 0; p < 3; p++) {
+          const pAng = (p / 3) * Math.PI * 2;
+          const petal = new THREE.Mesh(spatheGeo, petalMat);
+          petal.position.copy(tip);
+          petal.rotation.set(-0.35, ang + pAng, 0);
+          petal.castShadow = true;
+          holder.add(petal);
+        }
+      }
+    }
+    return holder;
+  };
+
+  if (species === 'woodland_fern') {
+    group.add(buildBotanicalRosette(14, 0.58, 0.16, 0.34, 0x2b4528));
+    return group;
+  }
+  if (species === 'dark_iris') {
+    group.add(buildBotanicalRosette(10, 0.62, 0.08, 0.18, 0x2c422c, 0x4f2b57));
+    return group;
+  }
+  if (species === 'silver_hosta') {
+    group.add(buildBotanicalRosette(11, 0.46, 0.24, 0.28, 0x3b5441, 0xd9d4e3));
+    return group;
+  }
+
+  // GLB botanical plant with lightweight curved-leaf stand-in until async load resolves
+  const placeholder = buildBotanicalRosette(8, 0.46, 0.14, 0.22, 0x2c432b);
+  group.add(placeholder);
+
+  loadGardenPlantCatalog(assets.maxAnisotropy)
+    .then((catalog) => {
+      const tpl = catalog[species];
+      if (!tpl) return;
+      const plantInstance = tpl.clone(true);
+      group.remove(placeholder);
+      group.add(plantInstance);
+    })
+    .catch((err) => {
+      console.error(`Failed to load garden plant "${species}":`, err);
+    });
+
+  return group;
+}
+
+

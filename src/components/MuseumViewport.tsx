@@ -11,6 +11,7 @@ import {
   ArtifactVariant,
   ExhibitItem,
   LightingPreset,
+  MediaPlayerState,
   NavigationMode,
   RoomId,
   ROOMS,
@@ -22,6 +23,20 @@ export interface MuseumViewportHandle {
   focusExhibit: (exhibit: ExhibitItem) => void;
   updateArtworkImage: (id: string, imageUrl?: string) => Promise<void>;
   swapArtifactVariant: (id: string, variant: ArtifactVariant) => void;
+  toggleHeadphones: (exhibitId: string) => void;
+  deselectHeadphones: () => void;
+  loadMediaVideo: (
+    url: string,
+    fileName?: string | null,
+    autoPlay?: boolean,
+    exhibitId?: string
+  ) => void;
+  clearMediaVideo: (exhibitId?: string) => void;
+  toggleMediaPlay: (exhibitId?: string) => Promise<void>;
+  setMediaMuted: (muted: boolean, exhibitId?: string) => void;
+  setMediaVolume: (volume: number, exhibitId?: string) => void;
+  setMediaLoop: (loop: boolean, exhibitId?: string) => void;
+  seekMedia: (timeSec: number, exhibitId?: string) => void;
 }
 
 interface MuseumViewportProps {
@@ -30,6 +45,8 @@ interface MuseumViewportProps {
   onSelectExhibit: (exhibitId: string | null) => void;
   onRoomDetected: (roomId: RoomId) => void;
   onHoverExhibit: (exhibitId: string | null) => void;
+  onHoverHeadphone?: (exhibitId: string | null) => void;
+  onMediaStateChange?: (state: MediaPlayerState) => void;
 }
 
 // Pre-allocated scratch math helpers (zero GC inside animation loop)
@@ -40,6 +57,7 @@ const _upAxis = new THREE.Vector3(0, 1, 0);
 const _pointer = new THREE.Vector2();
 const _raycaster = new THREE.Raycaster();
 _raycaster.layers.set(1);
+const _occlusionRaycaster = new THREE.Raycaster();
 
 function detectSoftwareGl(): boolean {
   try {
@@ -58,6 +76,7 @@ function detectSoftwareGl(): boolean {
 
 function resolveRoomFromPosition(x: number, z: number): RoomId {
   if (z < -7.0) return 'courtyard';
+  if (x > 21.0) return 'media_room';
   if (x > 7.0) return 'east_salon';
   if (x < -7.0) return 'west_vault';
   return 'rotunda';
@@ -82,8 +101,9 @@ function isColliding(
   radius: number,
   colliders: AABBCollider[]
 ): boolean {
-  // Keep inside outer museum + courtyard perimeter
-  if (x < -20.4 || x > 20.4 || z > 6.4 || z < -30.5) return true;
+  // Keep inside outer museum + dark media gallery + courtyard perimeter
+  if (x < -20.4 || x > 30.2 || z > 6.4 || z < -30.5) return true;
+  if (x > 21.25 && Math.abs(z) > 3.8) return true;
   // Outdoors cannot wander around behind exterior East/West wings
   if (z < -7.1 && (x < -12.8 || x > 12.8)) return true;
   // Keep inside North Chess Court apse walls beyond z = -27.4
@@ -91,7 +111,18 @@ function isColliding(
 
   for (let i = 0; i < colliders.length; i++) {
     const c = colliders[i];
-    if (
+    if (c.obb) {
+      const dx = x - c.obb.cx;
+      const dz = z - c.obb.cz;
+      const lx = dx * c.obb.cosY - dz * c.obb.sinY;
+      const lz = dx * c.obb.sinY + dz * c.obb.cosY;
+      if (
+        Math.abs(lx) < c.obb.halfW + radius &&
+        Math.abs(lz) < c.obb.halfD + radius
+      ) {
+        return true;
+      }
+    } else if (
       x + radius > c.minX &&
       x - radius < c.maxX &&
       z + radius > c.minZ &&
@@ -111,6 +142,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       onSelectExhibit,
       onRoomDetected,
       onHoverExhibit,
+      onHoverHeadphone,
+      onMediaStateChange,
     },
     ref
   ) {
@@ -125,11 +158,15 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       onSelectExhibit,
       onRoomDetected,
       onHoverExhibit,
+      onHoverHeadphone,
+      onMediaStateChange,
     });
     callbacksRef.current = {
       onSelectExhibit,
       onRoomDetected,
       onHoverExhibit,
+      onHoverHeadphone,
+      onMediaStateChange,
     };
 
     const worldRef = useRef<MuseumWorld | null>(null);
@@ -224,8 +261,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
 
         const targetCam = base.clone().add(offset);
         const targetLook = base.clone().add(lookOffset);
-        // For wall paintings, adjust Y relative to floor since position.y already has height
-        if (exhibit.kind === 'painting') {
+        // For wall paintings and screening wall, adjust Y relative to floor since position.y already has height
+        if (exhibit.kind === 'painting' || exhibit.kind === 'media_screen') {
           targetCam.y = exhibit.inspectOffset[1];
           targetLook.y = exhibit.inspectLookOffset[1];
         }
@@ -248,6 +285,58 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
 
       swapArtifactVariant(id: string, variant: ArtifactVariant) {
         worldRef.current?.swapArtifactVariant(id, variant);
+      },
+
+      toggleHeadphones(exhibitId: string) {
+        const cam = cameraRef.current;
+        worldRef.current?.toggleHeadphones(
+          exhibitId,
+          cam ? cam.position.x : 24.5,
+          cam ? cam.position.z : 0
+        );
+      },
+
+      deselectHeadphones() {
+        worldRef.current?.deselectHeadphones();
+      },
+
+      loadMediaVideo(
+        url: string,
+        fileName?: string | null,
+        autoPlay?: boolean,
+        exhibitId?: string
+      ) {
+        worldRef.current?.loadMediaVideo(url, fileName, autoPlay, exhibitId);
+      },
+
+      clearMediaVideo(exhibitId?: string) {
+        worldRef.current?.clearMediaVideo(exhibitId);
+      },
+
+      async toggleMediaPlay(exhibitId?: string) {
+        await worldRef.current?.toggleMediaPlay(exhibitId);
+      },
+
+      setMediaMuted(muted: boolean, exhibitId?: string) {
+        const cam = cameraRef.current;
+        worldRef.current?.setMediaMuted(
+          muted,
+          exhibitId,
+          cam ? cam.position.x : 24.5,
+          cam ? cam.position.z : 0
+        );
+      },
+
+      setMediaVolume(volume: number, exhibitId?: string) {
+        worldRef.current?.setMediaVolume(volume, exhibitId);
+      },
+
+      setMediaLoop(loop: boolean, exhibitId?: string) {
+        worldRef.current?.setMediaLoop(loop, exhibitId);
+      },
+
+      seekMedia(timeSec: number, exhibitId?: string) {
+        worldRef.current?.seekMedia(timeSec, exhibitId);
       },
     }));
 
@@ -318,6 +407,9 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
 
       const world = buildMuseumWorld(renderer, isSoftwareGl);
       worldRef.current = world;
+      const unsubscribeMedia = world.subscribeMediaState((state) => {
+        callbacksRef.current.onMediaStateChange?.(state);
+      });
 
       if (!isSoftwareGl) {
         renderer.compile(world.scene, camera);
@@ -370,16 +462,47 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         };
       }
 
-      // Pointer interactions (hover raycast throttled + click-to-inspect + drag look in walk mode)
+      // Pointer interactions (hover raycast throttled + click-to-inspect + wired headphones + drag look)
       let pointerDownX = 0;
       let pointerDownY = 0;
       let lastHoverCheck = 0;
-      let lastHoveredId: string | null = null;
+      let lastHoveredExhibitId: string | null = null;
+      let lastHoveredHeadphoneId: string | null = null;
 
       const updatePointerNdc = (clientX: number, clientY: number) => {
         const rect = canvas.getBoundingClientRect();
         _pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
         _pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      };
+
+      type PickTarget =
+        | { kind: 'exhibit'; id: string }
+        | { kind: 'headphone'; id: string }
+        | null;
+
+      const pickVisibleTarget = (clientX: number, clientY: number): PickTarget => {
+        updatePointerNdc(clientX, clientY);
+        _raycaster.setFromCamera(_pointer, camera);
+        const hits = _raycaster.intersectObjects(world.clickables, false);
+        if (hits.length === 0) return null;
+
+        _occlusionRaycaster.setFromCamera(_pointer, camera);
+        const wallHits = _occlusionRaycaster.intersectObjects(world.occluders, false);
+        const nearestWallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
+
+        for (let i = 0; i < hits.length; i++) {
+          if (hits[i].distance <= nearestWallDist + 0.02) {
+            const hpId = hits[i].object.userData.headphoneExhibitId as string | undefined;
+            if (hpId) {
+              return { kind: 'headphone', id: hpId };
+            }
+            const exId = hits[i].object.userData.exhibitId as string | undefined;
+            if (exId) {
+              return { kind: 'exhibit', id: exId };
+            }
+          }
+        }
+        return null;
       };
 
       const onPointerDown = (e: MouseEvent) => {
@@ -411,25 +534,25 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         if (now - lastHoverCheck < 45) return;
         lastHoverCheck = now;
 
-        updatePointerNdc(e.clientX, e.clientY);
-        _raycaster.setFromCamera(_pointer, camera);
-        const hits = _raycaster.intersectObjects(world.clickables, false);
-        const hitId =
-          hits.length > 0
-            ? (hits[0].object.userData.exhibitId as string | undefined) ?? null
-            : null;
+        const target =
+          e.target === canvas ? pickVisibleTarget(e.clientX, e.clientY) : null;
 
-        if (hitId !== lastHoveredId) {
-          lastHoveredId = hitId;
-          canvas.style.cursor = hitId
+        const nextExId = target?.kind === 'exhibit' ? target.id : null;
+        const nextHpId = target?.kind === 'headphone' ? target.id : null;
+
+        if (nextExId !== lastHoveredExhibitId || nextHpId !== lastHoveredHeadphoneId) {
+          lastHoveredExhibitId = nextExId;
+          lastHoveredHeadphoneId = nextHpId;
+          canvas.style.cursor = target
             ? 'pointer'
             : navModeRef.current === 'walk'
             ? walkStateRef.current.dragging
               ? 'grabbing'
               : 'default'
             : 'grab';
-          world.setHoveredExhibit(hitId);
-          callbacksRef.current.onHoverExhibit(hitId);
+          world.setHoveredExhibit(nextExId);
+          callbacksRef.current.onHoverExhibit(nextExId);
+          callbacksRef.current.onHoverHeadphone?.(nextHpId);
         }
       };
 
@@ -439,16 +562,13 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         }
 
         const dist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
-        // Short click without significant drag: select and inspect the clicked exhibit
-        if (dist <= 6) {
-          updatePointerNdc(e.clientX, e.clientY);
-          _raycaster.setFromCamera(_pointer, camera);
-          const hits = _raycaster.intersectObjects(world.clickables, false);
-          if (hits.length > 0) {
-            const hitId = hits[0].object.userData.exhibitId as string | undefined;
-            if (hitId) {
-              callbacksRef.current.onSelectExhibit(hitId);
-            }
+        // Short click without significant drag: toggle headphone listening or inspect exhibit
+        if (dist <= 6 && e.target === canvas) {
+          const target = pickVisibleTarget(e.clientX, e.clientY);
+          if (target?.kind === 'headphone') {
+            world.toggleHeadphones(target.id, camera.position.x, camera.position.z);
+          } else if (target?.kind === 'exhibit') {
+            callbacksRef.current.onSelectExhibit(target.id);
           }
         }
       };
@@ -620,6 +740,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           }
         }
 
+        world.updateSpatialAudio(camera.position.x, camera.position.z);
+
         renderer.render(world.scene, camera);
 
         if (isSoftwareGl) {
@@ -645,6 +767,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         window.removeEventListener('mouseup', onPointerUp);
         canvas.removeEventListener('webglcontextlost', onContextLost);
         canvas.removeEventListener('webglcontextrestored', onContextRestored);
+        unsubscribeMedia();
         world.dispose();
         renderer.dispose();
         if (canvas.parentElement === container) {

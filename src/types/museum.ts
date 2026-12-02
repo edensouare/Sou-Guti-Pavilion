@@ -1,6 +1,15 @@
-export type RoomId = 'rotunda' | 'east_salon' | 'west_vault' | 'courtyard';
+export type RoomId =
+  | 'rotunda'
+  | 'east_salon'
+  | 'west_vault'
+  | 'media_room'
+  | 'courtyard';
 
-export type ExhibitKind = 'painting' | 'artifact_open' | 'artifact_glass';
+export type ExhibitKind =
+  | 'painting'
+  | 'artifact_open'
+  | 'artifact_glass'
+  | 'media_screen';
 
 export type ArtifactVariant =
   | 'guadalajara_cathedral'
@@ -53,6 +62,7 @@ export interface ExhibitItem {
   frameStyle?: 'walnut' | 'bronze' | 'ebony' | 'stone';
   placeholderMotif?: number;
   customImageUrl?: string;
+  customVideoUrl?: string;
   easelDisplay?: boolean;
   // 3D artifact properties
   artifactVariant?: ArtifactVariant;
@@ -64,6 +74,26 @@ export interface ExhibitItem {
   // Camera framing when inspecting this exhibit
   inspectOffset: [number, number, number];
   inspectLookOffset: [number, number, number];
+}
+
+export interface MediaScreenStatus {
+  exhibitId: string;
+  src: string | null;
+  fileName: string | null;
+  isPlaying: boolean;
+  isMuted: boolean;
+  volume: number;
+  loop: boolean;
+  currentTime: number;
+  duration: number;
+  videoWidth: number;
+  videoHeight: number;
+  error: string | null;
+}
+
+export interface MediaPlayerState extends MediaScreenStatus {
+  activeHeadphoneExhibitId: string | null;
+  screens: Record<string, MediaScreenStatus>;
 }
 
 export const ROOMS: RoomDefinition[] = [
@@ -101,8 +131,19 @@ export const ROOMS: RoomDefinition[] = [
     walkLookAt: [-14, 1.7, 0],
   },
   {
+    id: 'media_room',
+    code: 'Gallery IV',
+    name: 'Screening Room',
+    subtitle: 'Dark Gothic gallery with angled partition wall, back projections & listening headphones',
+    environment: 'Indoor',
+    cameraPosition: [21.7, 2.22, 2.45],
+    cameraTarget: [26.2, 1.82, -0.35],
+    walkSpawn: [21.85, 1.7, 0.35],
+    walkLookAt: [25.1, 1.8, -0.8],
+  },
+  {
     id: 'courtyard',
-    code: 'Space IV',
+    code: 'Space V',
     name: 'Nocturne Cloister',
     subtitle: 'Gothic rose garden, weeping willows, reflecting pool & conservatory',
     environment: 'Outdoor',
@@ -113,6 +154,8 @@ export const ROOMS: RoomDefinition[] = [
   },
 ];
 
+// Single source of truth for all exhibit names, metadata, and descriptions.
+// Edit any painting or artifact's `title` and `description` directly in this list.
 export const INITIAL_EXHIBITS: ExhibitItem[] = [
   // ================= ROOM 1: GRAND ROTUNDA =================
   {
@@ -714,7 +757,69 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     inspectLookOffset: [0, 1.42, 0],
   },
 
-  // ================= SPACE 4: OUTDOOR SCULPTURE COURTYARD =================
+  // ================= ROOM 4: SCREENING MEDIA ROOM =================
+  {
+    id: 'screen-media-main',
+    roomId: 'media_room',
+    kind: 'media_screen',
+    accessionNumber: 'VP-501',
+    title: 'Screening Room Projection I',
+    artistOrOrigin: 'Dark Projection Gallery · Angled Middle Partition Wall',
+    year: 'Active Loop',
+    medium: '9:16 Vertical projection screen with wall-mounted wired listening headphones',
+    dimensions: '240 × 135 cm (9:16)',
+    description:
+      'Vertical projection loop mounted on the angled central partition wall inside the darkened Gothic gallery. Click the wired headphones beside the screen to listen, or click again / walk away to unselect.',
+    isPlaceholder: false,
+    position: [24.805, 1.84, -1.094],
+    rotationY: -Math.PI / 2 + 0.28,
+    artworkSize: [1.35, 2.4],
+    customVideoUrl: '/assets/aistudio/E757C705-71B5-4945-AAF5-49F4796B697D_20be53f1.mp4',
+    inspectOffset: [-2.64, 1.84, 0.76],
+    inspectLookOffset: [0, 1.84, 0],
+  },
+  {
+    id: 'screen-media-back-left',
+    roomId: 'media_room',
+    kind: 'media_screen',
+    accessionNumber: 'VP-502',
+    title: 'Lakeside Dusk & Mallards',
+    artistOrOrigin: 'Dark Projection Gallery · Back Wall Left',
+    year: 'Active Loop',
+    medium: '9:16 Vertical video display with wall-mounted wired listening headphones',
+    dimensions: '240 × 135 cm (9:16)',
+    description:
+      'Repeating lakeside twilight video framed in cobalt ornament on the left bay of the rear gallery wall. Click the wired headphones beside the frame to listen privately.',
+    isPlaceholder: false,
+    position: [30.6, 1.84, -2.05],
+    rotationY: -Math.PI / 2,
+    artworkSize: [1.35, 2.4],
+    customVideoUrl: '/assets/aistudio/StorySaver.net-jarelyguti-Video-1796176346328_63ba3d28.mp4',
+    inspectOffset: [-2.75, 1.84, 0],
+    inspectLookOffset: [0, 1.84, 0],
+  },
+  {
+    id: 'screen-media-back-right',
+    roomId: 'media_room',
+    kind: 'media_screen',
+    accessionNumber: 'VP-503',
+    title: 'Photobooth Blossoms Edit',
+    artistOrOrigin: 'Dark Projection Gallery · Back Wall Right',
+    year: 'Active Loop',
+    medium: '9:16 Vertical video display with wall-mounted wired listening headphones',
+    dimensions: '240 × 135 cm (9:16)',
+    description:
+      'Eight-panel monochrome photobooth collage animated with drifting sakura blossoms on the right bay of the rear gallery wall. Click the wired headphones beside the frame to listen privately.',
+    isPlaceholder: false,
+    position: [30.6, 1.84, 2.05],
+    rotationY: -Math.PI / 2,
+    artworkSize: [1.35, 2.4],
+    customVideoUrl: '/assets/aistudio/StorySaver.net-jarelyguti-Video-1796176358495_fe025443.mp4',
+    inspectOffset: [-2.75, 1.84, 0],
+    inspectLookOffset: [0, 1.84, 0],
+  },
+
+  // ================= SPACE 5: OUTDOOR SCULPTURE COURTYARD =================
   {
     id: 'art-sundial',
     roomId: 'courtyard',
