@@ -60,6 +60,8 @@ interface MuseumHUDProps {
   onSetMediaVolume: (volume: number, exhibitId?: string) => void;
   onSetMediaLoop: (loop: boolean, exhibitId?: string) => void;
   onSeekMedia: (timeSec: number, exhibitId?: string) => void;
+  initialCatalogOpen?: boolean;
+  onReturnToLanding?: () => void;
 }
 
 const ARTIFACT_OPTIONS: Array<{ value: ArtifactVariant; label: string }> = [
@@ -170,8 +172,10 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   onSetMediaVolume,
   onSetMediaLoop,
   onSeekMedia,
+  initialCatalogOpen,
+  onReturnToLanding,
 }) => {
-  const [catalogOpen, setCatalogOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(initialCatalogOpen ?? false);
   const [catalogFilter, setCatalogFilter] = useState<RoomId | 'all'>('all');
   const [videoUrlInput, setVideoUrlInput] = useState('');
   const [lightboxImage, setLightboxImage] = useState<{
@@ -285,6 +289,16 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
             </div>
           </div>
         </div>
+
+        {onReturnToLanding && (
+          <button
+            type="button"
+            onClick={onReturnToLanding}
+            className="pointer-events-auto px-3.5 py-2.5 rounded-lg border border-stone-700/70 bg-stone-900/90 text-xs font-medium text-stone-200 hover:bg-stone-800 transition-colors shadow-lg flex items-center gap-2"
+          >
+            Home
+          </button>
+        )}
       </header>
 
       {/* Catalog Drawer (Left Side, Only When Opened) */}

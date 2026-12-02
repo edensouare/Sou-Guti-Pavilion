@@ -4,6 +4,8 @@ import {
   MuseumViewportHandle,
 } from './components/MuseumViewport';
 import { MuseumHUD } from './components/MuseumHUD';
+import { LandingPage } from './components/LandingPage';
+import { GuidedTourOverlay } from './components/GuidedTourOverlay';
 import {
   ArtifactVariant,
   ExhibitItem,
@@ -136,6 +138,10 @@ export default function App() {
     string | null
   >(null);
   const [hudCollapsed, setHudCollapsed] = useState(false);
+  const [appMode, setAppMode] = useState<
+    'landing' | 'free_roam' | 'guided_walkthrough' | 'artifact_catalog'
+  >('landing');
+  const [guidedIndex, setGuidedIndex] = useState(0);
   const [mediaUploading, setMediaUploading] = useState(false);
   const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
   const [mediaPlayerState, setMediaPlayerState] = useState<MediaPlayerState>({
@@ -474,6 +480,28 @@ export default function App() {
     [resolveTargetScreenId]
   );
 
+  if (appMode === 'landing') {
+    return (
+      <LandingPage
+        onSelectMode={(mode) => {
+          setAppMode(mode);
+          if (mode === 'guided_walkthrough') {
+            setGuidedIndex(0);
+            const first = exhibits[0];
+            if (first) {
+              viewportRef.current?.focusExhibit(first);
+            }
+          }
+        }}
+        onSelectRoomAndGuide={(roomId) => {
+          setActiveRoom(roomId);
+          setAppMode('free_roam');
+          viewportRef.current?.focusRoom(roomId);
+        }}
+      />
+    );
+  }
+
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-stone-950">
       <MuseumViewport
@@ -499,6 +527,7 @@ export default function App() {
         mediaPlayerState={mediaPlayerState}
         mediaUploading={mediaUploading}
         mediaUploadError={mediaUploadError}
+        initialCatalogOpen={appMode === 'artifact_catalog'}
         onToggleHud={() => setHudCollapsed((v) => !v)}
         onSelectRoom={handleSelectRoom}
         onChangeNavMode={setNavigationMode}
@@ -515,7 +544,24 @@ export default function App() {
         onSetMediaVolume={(v, id) => viewportRef.current?.setMediaVolume(v, resolveTargetScreenId(id))}
         onSetMediaLoop={(l, id) => viewportRef.current?.setMediaLoop(l, resolveTargetScreenId(id))}
         onSeekMedia={(t, id) => viewportRef.current?.seekMedia(t, resolveTargetScreenId(id))}
+        onReturnToLanding={() => setAppMode('landing')}
       />
+
+      {appMode === 'guided_walkthrough' && (
+        <GuidedTourOverlay
+          exhibits={exhibits}
+          currentIndex={guidedIndex}
+          onSelectIndex={(idx) => {
+            setGuidedIndex(idx);
+            const item = exhibits[idx];
+            if (item) {
+              viewportRef.current?.focusExhibit(item);
+            }
+          }}
+          onExitTour={() => setAppMode('free_roam')}
+          onReturnToLanding={() => setAppMode('landing')}
+        />
+      )}
     </main>
   );
 }
