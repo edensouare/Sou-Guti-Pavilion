@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { ArrowLeft, ArrowRight, X, Compass, Volume2, Home } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Home, Maximize2, X } from 'lucide-react';
+import guideImage from '../../IMG_7712.png';
 import { ExhibitItem, ROOMS } from '../types/museum';
 
 interface GuidedTourOverlayProps {
@@ -10,124 +11,308 @@ interface GuidedTourOverlayProps {
   onReturnToLanding: () => void;
 }
 
-export const GuidedTourOverlay: React.FC<GuidedTourOverlayProps> = ({
+const CURATOR_NARRATIONS: Record<string, string> = {
+  'art-astrolabe':
+    'Look from the cathedral portals up to the ribbed dome and twin illuminated spires. This miniature brings centuries of Guadalajara architecture into the heart of the rotunda.',
+  'glass-amphora':
+    'The orchid mantis almost disappears among the blossoms, turning camouflage into a form of display. Notice how the vitrine makes the whole flower bower feel like a small world.',
+  'glass-orrery':
+    'The strawberry mascot greets you with bright colors, tiny seeds, and two peace signs. Its playful expression brings a note of everyday joy to the formal gallery.',
+  'paint-rotunda-s':
+    'Warm light filters through the oaks as the two figures frame their faces with their hands. The golden hour makes this quiet courtyard moment feel suspended in time.',
+  'paint-rotunda-sw':
+    'A mirror turns a simple portrait into a study of framing and reflection. Look for the second border formed by the warm wood around the glass.',
+  'paint-rotunda-se':
+    'The portrait brings the Rivercrest Strawberry mascot into the gallery itself. Shared gestures and the bakery setting give this image the feel of a personal celebration.',
+  'paint-rotunda-w':
+    'The oversized orange hood and red beads make this portrait impossible to mistake for a formal sitting. Its direct, playful styling gives the rotunda a candid counterpoint.',
+  'glass-geode':
+    'Follow the natural fissures toward the carved basin, then find the pink chalk heart and its initials. The work makes a small personal inscription feel precious enough to preserve.',
+  'glass-demie-poupee':
+    'Bellmer’s articulated half-figure brings painted wood, plaid ribbons, and a single ribbed sock into uneasy balance. Notice how the fragments make the pose feel both constructed and intimate.',
+  'paint-east-nara':
+    'The sideways glance and bold red words hold two feelings at once: longing and defiance. Take in how the distressed collage ground keeps the message from feeling polished.',
+  'paint-east-n':
+    'Amber stalactites and limestone folds surround this flash portrait in the cavern. The underground setting turns a direct photograph into a scene of discovery.',
+  'paint-east-s':
+    'Ink lines and watercolor give this character study a hand-made immediacy. Look at how the raised sunglasses and relaxed pose define the subject without a formal backdrop.',
+  'paint-east-ne':
+    'Four frames turn a single sitting into a small sequence of changing expressions. The dark curtain keeps your attention on the affectionate shifts between poses.',
+  'paint-east-se':
+    'This rooftop Polaroid catches an embrace at the edge of dusk. The distant spire and palm fronds place a private moment against a broad evening horizon.',
+  'paint-east-nw':
+    'An ornate silver-and-black mirror border echoes the portrait’s reflective setting. Notice how the greenery and iron railing carry the scene beyond the frame.',
+  'paint-east-n-right':
+    'A flash-lit parking lot becomes an unexpectedly intimate portrait setting. The striped collar and embroidered cap hold their detail against the dark night.',
+  'paint-east-sw':
+    'The high viewpoint brings the viewer close to the subject. Warm plaster and dark leather create a restrained contrast around this candid indoor portrait.',
+  'glass-bust':
+    'A small black-and-white photobooth print is given the weight of a sculptural plaque. The bronze trim and corner studs turn an everyday keepsake into an object for close looking.',
+  'glass-porcelain':
+    'The drone’s elongated cranium, ribbed body, and sweeping tail create a silhouette that seems to keep unfolding. Walk around it to see how the skeletal forms connect.',
+  'paint-west-giger':
+    'Three serene metallic faces emerge from a dense network of ribs and conduits. Look between the figures to see how the repeated forms make the triptych feel continuous.',
+  'paint-west-n':
+    'Painted Corinthian columns lead the eye through a sunlit promenade. The banners and palms add a human, welcoming scale to the grand architecture.',
+  'paint-west-s':
+    'Direct flash catches a dinner table, plated food, wine, and a carved tiki mug in one bright moment. The timestamp gives this personal gathering the feeling of an entry in a visual diary.',
+  'paint-west-w':
+    'A hillside cross glows above the city as the two figures lean together in silhouette. The fading lights draw the eye from their closeness out toward the twilight horizon.',
+  'paint-west-en':
+    'The matching sheet masks and playful headband make this portrait feel like a shared ritual. The direct flash preserves the spontaneity of the moment.',
+  'paint-west-es':
+    'A Polaroid rests beside a miniature figure on a glowing dashboard. The layered lights place this small keepsake inside the larger night-time drive.',
+  'paint-west-se':
+    'Tortillas, limes, radishes, hibiscus drinks, and soju gather across a plaid tablecloth. The wide view makes the supper itself feel like a portrait of everyone around it.',
+  'paint-west-easel':
+    'A seated portrait pairs an autumn bench with a blue-clothed bear among fallen oak leaves. The easel presentation makes this outdoor memory feel freshly brought into the room.',
+  'screen-media-main':
+    'This projection is designed to be watched in motion rather than at a glance. Settle into the dark room, and use the nearby headphones if you would like to listen.',
+  'screen-media-back-left':
+    'Mallards cross a lake in the blue light of dusk. Let the repeating movement slow your pace before continuing through the screening room.',
+  'screen-media-back-right':
+    'Monochrome photobooth frames meet drifting sakura blossoms in this animated collage. Watch how the moving petals soften the crisp grid of portraits.',
+  'art-sundial':
+    'The crescent and gnomon rise above the reflecting pool, where their shadows can shift with the light. Imagine the sculpture marking time across the courtyard.',
+  'glass-bonsai':
+    'The Bagel Lump invites a second look: a carved, fur-like surface surrounds a striking circular opening. Follow the amber rope light as it curves behind the unusual figure.',
+  'art-cairn':
+    'These oversized frogs are both figures and seats. Their smooth backs and tucked hind legs turn a playful animal form into part of the courtyard landscape.',
+  'paint-courtyard-w':
+    'Fairy lights and evergreens surround a crouching portrait beside a Santa-hatted Minion. The flash freezes a lively holiday scene in the winter garden.',
+  'paint-courtyard-e':
+    'In this companion view, striped gloves and glowing lights frame a second encounter with the holiday Minion. Compare its leaning pose with the portrait across the loggia.',
+  'art-chessboard':
+    'Descend into the sunken court and take in the scale of the marble-and-basalt board. The monumental setting turns a familiar game into a place to explore.',
+};
+
+const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
   exhibits,
   currentIndex,
   onSelectIndex,
   onExitTour,
   onReturnToLanding,
 }) => {
-  const [guideAvatarSrc] = useState<string>('/assets/aistudio/IMG_7712_e442da7b.jpg');
-  const currentExhibit = exhibits[currentIndex] ?? exhibits[0];
-  const currentRoom = ROOMS.find((r) => r.id === currentExhibit?.roomId) ?? ROOMS[0];
-
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const detailsPanelRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    onSelectIndex(currentIndex);
-  }, [currentIndex, onSelectIndex]);
+    if (!lightboxOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setLightboxOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen]);
+  useEffect(() => {
+    detailsPanelRef.current?.scrollTo({ top: 0 });
+  }, [currentIndex]);
+
+  const currentExhibit = exhibits[currentIndex] ?? exhibits[0];
+  if (!currentExhibit) return null;
+
+  const currentRoom = ROOMS.find((room) => room.id === currentExhibit.roomId) ?? ROOMS[0];
+  const isPhotographicExhibit =
+    currentExhibit.kind === 'painting' ||
+    currentExhibit.id === 'glass-bust' ||
+    currentExhibit.id === 'glass-orrery';
+  const artworkImage = isPhotographicExhibit
+    ? undefined
+    : currentExhibit.customImageUrl ??
+      currentExhibit.referenceImageUrl ??
+      currentExhibit.referenceImageRightUrl;
+  const curatorNarration =
+    CURATOR_NARRATIONS[currentExhibit.id] ?? currentExhibit.description;
 
   const handlePrev = () => {
-    const nextIdx = (currentIndex - 1 + exhibits.length) % exhibits.length;
-    onSelectIndex(nextIdx);
+    onSelectIndex((currentIndex - 1 + exhibits.length) % exhibits.length);
   };
 
   const handleNext = () => {
-    const nextIdx = (currentIndex + 1) % exhibits.length;
-    onSelectIndex(nextIdx);
+    onSelectIndex((currentIndex + 1) % exhibits.length);
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 flex flex-col justify-between p-4 sm:p-6">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between w-full">
-        <div
-          className="pointer-events-auto px-4 py-2 rounded-lg border border-stone-700/80 text-stone-100 shadow-xl backdrop-blur-md flex items-center gap-3"
-          style={{ backgroundColor: 'rgba(20, 19, 17, 0.92)' }}
-        >
-          <Compass className="w-4 h-4 text-amber-400" />
+    <div className="pointer-events-none fixed inset-0 z-40">
+      <header className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-between border-b border-white/10 bg-stone-950/55 px-4 py-3 text-stone-100 backdrop-blur-md sm:px-7">
+        <div className="flex items-center gap-3">
           <div>
-            <div className="text-xs font-semibold text-amber-200">
-              Guided Tour in Progress ({currentIndex + 1} of {exhibits.length})
-            </div>
-            <div className="text-[11px] text-stone-400">
+            <p className="text-xs font-semibold text-white">
+              Museum walkthrough
+            </p>
+            <p className="text-[10px] text-stone-300">
               {currentRoom.code} · {currentRoom.name}
-            </div>
+            </p>
           </div>
+          <span className="ml-1 rounded-full border border-white/15 bg-white/10 px-2 py-1 font-mono-tabular text-[10px] text-stone-200">
+            {currentIndex + 1} / {exhibits.length}
+          </span>
         </div>
-
-        <div className="pointer-events-auto flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={onReturnToLanding}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-stone-700 bg-stone-900/90 text-xs font-medium text-stone-200 hover:bg-stone-800 transition-colors shadow-lg"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-stone-200 transition hover:bg-white/10"
           >
-            <Home className="w-3.5 h-3.5" />
-            Home
+            <Home className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Home</span>
           </button>
           <button
             type="button"
             onClick={onExitTour}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-stone-700 bg-stone-900/90 text-xs font-medium text-stone-200 hover:bg-stone-800 transition-colors shadow-lg"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-stone-200 transition hover:bg-white/10"
           >
-            <X className="w-3.5 h-3.5" />
-            Free Roam
+            <X className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Free roam</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Bottom Tour Guide Narration Card */}
-      <div className="self-center w-full max-w-3xl pointer-events-auto mb-2">
-        <div
-          className="rounded-2xl border border-stone-700/90 p-5 shadow-2xl backdrop-blur-md flex flex-col sm:flex-row items-center gap-5 text-stone-100"
-          style={{ backgroundColor: 'rgba(18, 17, 15, 0.96)' }}
-        >
-          {/* Guide Avatar */}
-          <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden border border-stone-700 bg-stone-900 shrink-0 shadow-md">
+      <section
+        ref={detailsPanelRef}
+        className="pointer-events-auto museum-scroll absolute left-4 top-[4.5rem] max-h-[45dvh] w-[min(390px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/20 bg-stone-950/75 p-4 text-stone-100 shadow-2xl backdrop-blur-xl sm:bottom-auto sm:left-7 sm:top-1/2 sm:max-h-[min(72dvh,700px)] sm:-translate-y-1/2 sm:p-5"
+      >
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200">
+            {currentRoom.code} · {currentRoom.name}
+          </span>
+          <span className="font-mono-tabular text-[10px] text-stone-400">
+            {currentExhibit.accessionNumber}
+          </span>
+        </div>
+
+        {artworkImage ? (
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(true)}
+            aria-label={`Enlarge photo of ${currentExhibit.title}`}
+            className="group relative mb-4 block w-full overflow-hidden rounded-xl border border-white/15 bg-stone-900 text-left focus:outline-none focus:ring-2 focus:ring-amber-300"
+          >
             <img
-              src={guideAvatarSrc}
-              alt="Museum Tour Guide Curator"
-              className="w-full h-full object-cover object-top"
+              src={artworkImage}
+              alt={currentExhibit.title}
+              className="h-36 w-full object-cover sm:h-48"
             />
-          </div>
+            <span className="absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 bg-gradient-to-t from-black/80 to-transparent px-2 pb-2 pt-6 text-[10px] text-stone-200">
+              <Maximize2 className="h-3 w-3" />
+              Click photo to enlarge
+            </span>
+          </button>
+        ) : null}
 
-          {/* Narration Content */}
-          <div className="flex-1 min-w-0 text-center sm:text-left">
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-300 flex items-center gap-1">
-                <Volume2 className="w-3.5 h-3.5" /> Curator Narration
-              </span>
-              <span className="text-xs font-mono-tabular text-stone-400">
-                {currentExhibit.accessionNumber}
-              </span>
+        <h1 className="font-display text-xl font-semibold leading-tight text-white sm:text-2xl">
+          {currentExhibit.title}
+        </h1>
+        <p className="mt-1 text-xs text-stone-300">
+          {currentExhibit.artistOrOrigin} · {currentExhibit.year}
+        </p>
+        <p className="mt-3 text-xs leading-5 text-stone-200">
+          {currentExhibit.description}
+        </p>
+        <p className="mt-3 border-t border-white/10 pt-3 text-[10px] leading-4 text-stone-400">
+          {currentExhibit.medium}
+          {currentExhibit.dimensions ? ` · ${currentExhibit.dimensions}` : ''}
+        </p>
+
+      </section>
+
+      <aside
+        className={`pointer-events-none absolute bottom-4 right-4 flex w-[min(calc(100vw-2rem),360px)] items-end sm:bottom-0 sm:right-0 ${
+          currentRoom.id === 'media_room'
+            ? 'sm:flex-col sm:gap-3'
+            : 'sm:w-[min(60vw,640px)] sm:flex-row sm:justify-end sm:gap-2'
+        }`}
+      >
+        <div
+          className={`pointer-events-auto w-full rounded-2xl border border-white/20 bg-stone-950/75 p-4 shadow-xl backdrop-blur-xl sm:w-[min(30vw,300px)] ${
+            currentRoom.id === 'media_room'
+              ? 'sm:translate-y-[50px]'
+              : 'sm:mb-3 sm:shrink-0 sm:translate-x-[78px] sm:-translate-y-20'
+          }`}
+        >
+          <p className="text-xs leading-5 text-stone-200">
+            {curatorNarration}
+          </p>
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <button
+              type="button"
+              onClick={handlePrev}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-[11px] text-stone-200 transition hover:bg-white/10"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Previous
+            </button>
+            <div
+              className="h-1 flex-1 overflow-hidden rounded-full bg-white/10"
+              role="progressbar"
+              aria-label="Walkthrough progress"
+              aria-valuemin={1}
+              aria-valuemax={exhibits.length}
+              aria-valuenow={currentIndex + 1}
+            >
+              <div
+                className="h-full rounded-full bg-amber-300 transition-[width] duration-500"
+                style={{
+                  width: `${((currentIndex + 1) / exhibits.length) * 100}%`,
+                }}
+              />
             </div>
-            <h2 className="font-display text-lg sm:text-xl font-semibold text-stone-50 truncate mb-1">
-              {currentExhibit.title}
-            </h2>
-            <p className="text-xs text-stone-300 line-clamp-2 leading-relaxed mb-3">
-              "{currentExhibit.description}"
-            </p>
+            <button
+              type="button"
+              onClick={handleNext}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-100 px-3 py-2 text-[11px] font-medium text-stone-950 transition hover:bg-white"
+            >
+              Next
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+        <div
+          className={`hidden h-[min(46vh,360px)] w-[min(26vw,270px)] sm:block ${
+            currentRoom.id === 'media_room' ? '' : 'shrink-0'
+          }`}
+        >
+          <img
+            src={guideImage}
+            alt="Your Souare-Gutierrez Pavilion curator"
+            className="h-full w-full object-contain object-bottom drop-shadow-[0_8px_24px_rgba(0,0,0,0.65)]"
+          />
+        </div>
+      </aside>
 
-            <div className="flex items-center justify-between pt-2 border-t border-stone-800">
-              <button
-                type="button"
-                onClick={handlePrev}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-stone-700 bg-stone-900 text-xs font-medium text-stone-200 hover:bg-stone-800 transition-colors"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" /> Previous Exhibit
-              </button>
-              <span className="text-xs font-mono-tabular text-stone-400 hidden sm:inline">
-                {currentIndex + 1} / {exhibits.length}
+      {lightboxOpen && artworkImage && (
+        <div
+          className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <div
+            className="relative flex max-h-[92vh] max-w-4xl flex-col overflow-hidden rounded-xl border border-stone-700 bg-stone-950 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-stone-800 bg-stone-900/90 px-4 py-2.5 text-stone-200">
+              <span className="text-xs font-medium tracking-wide">
+                {currentExhibit.title}
               </span>
               <button
                 type="button"
-                onClick={handleNext}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-stone-100 text-stone-950 text-xs font-medium hover:bg-white transition-colors"
+                onClick={() => setLightboxOpen(false)}
+                className="rounded p-1 text-stone-400 transition-colors hover:bg-stone-800 hover:text-stone-100"
+                aria-label="Close photo preview"
               >
-                Next Exhibit <ArrowRight className="w-3.5 h-3.5" />
+                <X className="h-4 w-4" />
               </button>
+            </div>
+            <div className="flex max-h-[calc(92vh-3.5rem)] items-center justify-center overflow-auto bg-stone-950 p-2">
+              <img
+                src={artworkImage}
+                alt={currentExhibit.title}
+                className="max-h-[calc(92vh-4.5rem)] max-w-full rounded-lg object-contain"
+              />
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };
+
+export const GuidedTourOverlay = React.memo(GuidedTourOverlayComponent);

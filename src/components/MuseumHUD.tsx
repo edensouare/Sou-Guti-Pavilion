@@ -41,6 +41,7 @@ interface MuseumHUDProps {
   hoveredExhibitId: string | null;
   hoveredHeadphoneExhibitId: string | null;
   hudCollapsed: boolean;
+  walkthroughMode?: boolean;
   mediaPlayerState: MediaPlayerState;
   mediaUploading: boolean;
   mediaUploadError: string | null;
@@ -49,6 +50,7 @@ interface MuseumHUDProps {
   onChangeNavMode: (mode: NavigationMode) => void;
   onChangeLighting: (preset: LightingPreset) => void;
   onSelectExhibit: (id: string | null) => void;
+  onSelectCatalogExhibit: (id: string) => void;
   onSwapArtifact: (id: string, variant: ArtifactVariant) => void;
   onToggleHeadphones: (exhibitId: string) => void;
   onDeselectHeadphones: () => void;
@@ -153,6 +155,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   hoveredExhibitId,
   hoveredHeadphoneExhibitId,
   hudCollapsed,
+  walkthroughMode = false,
   mediaPlayerState,
   mediaUploading,
   mediaUploadError,
@@ -161,6 +164,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   onChangeNavMode,
   onChangeLighting,
   onSelectExhibit,
+  onSelectCatalogExhibit,
   onSwapArtifact,
   onToggleHeadphones,
   onDeselectHeadphones,
@@ -232,8 +236,12 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       ? EXHIBIT_REFERENCE_FALLBACKS[selectedExhibit.artifactVariant]?.right
       : undefined);
 
-  const refImageLeft = normalizeRefUrl(rawLeft);
-  const refImageRight = normalizeRefUrl(rawRight);
+  const showArchivalReferences =
+    selectedExhibit?.kind !== 'painting' &&
+    selectedExhibit?.id !== 'glass-bust' &&
+    selectedExhibit?.id !== 'glass-orrery';
+  const refImageLeft = showArchivalReferences ? normalizeRefUrl(rawLeft) : undefined;
+  const refImageRight = showArchivalReferences ? normalizeRefUrl(rawRight) : undefined;
 
   const filteredExhibits =
     catalogFilter === 'all'
@@ -273,7 +281,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
         >
           <div className="flex items-center gap-3">
             <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-stone-50 whitespace-nowrap">
-              Sou-Guti Pavilion
+              Souare-Gutierrez Pavilion
             </h1>
             <span className="h-4 w-px bg-stone-700" aria-hidden="true" />
             <div className="text-xs text-stone-300 flex items-center gap-1.5 whitespace-nowrap">
@@ -362,7 +370,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    onSelectExhibit(item.id);
+                    onSelectCatalogExhibit(item.id);
                   }}
                   className={`w-full text-left px-4 py-3 transition-colors hover:bg-stone-800/70 ${
                     isSelected ? 'bg-stone-800/90' : ''
@@ -806,29 +814,18 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       <div className="flex flex-col items-center pb-4 px-3 gap-2">
         {/* Active Wired Headphones Banner */}
         {activeHeadphoneExhibit && (
-          <div
-            className="pointer-events-auto inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-md border border-emerald-500/50 text-xs text-emerald-100 shadow-md"
+          <button
+            type="button"
+            onClick={onDeselectHeadphones}
+            className="pointer-events-auto inline-flex items-center rounded-md border border-emerald-600/60 bg-emerald-950/90 px-3.5 py-1.5 text-xs text-emerald-100 shadow-md transition-colors hover:bg-emerald-800/80"
             style={{ backgroundColor: 'rgba(16, 28, 24, 0.92)' }}
           >
-            <Headphones className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            <span>
-              Listening:{' '}
-              <strong className="font-medium text-white">
-                {activeHeadphoneExhibit.title}
-              </strong>
-            </span>
-            <button
-              type="button"
-              onClick={onDeselectHeadphones}
-              className="px-2 py-0.5 rounded bg-emerald-950/90 border border-emerald-600/60 text-[11px] text-emerald-100 hover:bg-emerald-800/80 transition-colors"
-            >
-              Take Off
-            </button>
-          </div>
+            Take Off
+          </button>
         )}
 
         {/* Quiet Hover Readout */}
-        {hoveredHeadphoneExhibit ? (
+        {hoveredHeadphoneExhibit && !activeHeadphoneExhibit ? (
           <div
             className="pointer-events-none inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md border border-emerald-500/50 text-xs text-stone-100 shadow-md"
             style={{ backgroundColor: 'rgba(20, 24, 22, 0.92)' }}
@@ -838,9 +835,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               Wired Headphones · {hoveredHeadphoneExhibit.title}
             </span>
             <span className="text-emerald-200/90">
-              {mediaPlayerState.activeHeadphoneExhibitId === hoveredHeadphoneExhibit.id
-                ? '· Click to unselect'
-                : '· Click to listen'}
+              · Click to listen
             </span>
           </div>
         ) : (
@@ -871,26 +866,28 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
         {/* Collapse / Expand Drawer Handle */}
         <div className="pointer-events-auto flex flex-col items-center">
-          <button
-            type="button"
-            onClick={onToggleHud}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-t-md border border-b-0 border-stone-700/80 text-[11px] font-medium text-stone-300 hover:text-stone-100 transition-colors whitespace-nowrap"
-            style={{ backgroundColor: 'rgba(22, 20, 18, 0.92)' }}
-          >
-            {hudCollapsed ? (
-              <>
-                <ChevronUp className="w-3.5 h-3.5" />
-                Show Controls
-              </>
-            ) : (
-              <>
-                <ChevronDown className="w-3.5 h-3.5" />
-                Hide Controls
-              </>
-            )}
-          </button>
+          {!walkthroughMode && (
+            <button
+              type="button"
+              onClick={onToggleHud}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-t-md border border-b-0 border-stone-700/80 text-[11px] font-medium text-stone-300 hover:text-stone-100 transition-colors whitespace-nowrap"
+              style={{ backgroundColor: 'rgba(22, 20, 18, 0.92)' }}
+            >
+              {hudCollapsed ? (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5" />
+                  Show Controls
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                  Hide Controls
+                </>
+              )}
+            </button>
+          )}
 
-          {!hudCollapsed && (
+          {(!hudCollapsed || walkthroughMode) && (
             <nav
               aria-label="Gallery navigation and controls"
               className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-3 py-2 rounded-xl border border-stone-700/80 shadow-2xl max-w-[min(960px,96vw)]"
@@ -927,37 +924,43 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 })}
               </div>
 
-              <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
+              {!walkthroughMode && (
+                <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
+              )}
 
               {/* Navigation Mode: Orbit vs Walk */}
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">
-                <button
-                  type="button"
-                  onClick={() => onChangeNavMode('orbit')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                    navigationMode === 'orbit'
-                      ? 'bg-slate-200 text-stone-950'
-                      : 'text-stone-300 hover:text-stone-100 hover:bg-stone-800'
-                  }`}
-                >
-                  <Compass className="w-3.5 h-3.5" />
-                  Orbit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeNavMode('walk')}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                    navigationMode === 'walk'
-                      ? 'bg-slate-200 text-stone-950'
-                      : 'text-stone-300 hover:text-stone-100 hover:bg-stone-800'
-                  }`}
-                >
-                  <Footprints className="w-3.5 h-3.5" />
-                  Walk
-                </button>
-              </div>
+              {!walkthroughMode && (
+                <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">
+                  <button
+                    type="button"
+                    onClick={() => onChangeNavMode('orbit')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      navigationMode === 'orbit'
+                        ? 'bg-slate-200 text-stone-950'
+                        : 'text-stone-300 hover:text-stone-100 hover:bg-stone-800'
+                    }`}
+                  >
+                    <Compass className="w-3.5 h-3.5" />
+                    Orbit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeNavMode('walk')}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      navigationMode === 'walk'
+                        ? 'bg-slate-200 text-stone-950'
+                        : 'text-stone-300 hover:text-stone-100 hover:bg-stone-800'
+                    }`}
+                  >
+                    <Footprints className="w-3.5 h-3.5" />
+                    Walk
+                  </button>
+                </div>
+              )}
 
-              <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
+              {!walkthroughMode && (
+                <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
+              )}
 
               {/* Lighting Presets */}
               <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">
@@ -999,7 +1002,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 </button>
               </div>
 
-              {activeRoom === 'media_room' && (
+              {!walkthroughMode && activeRoom === 'media_room' && (
                 <button
                   type="button"
                   onClick={() =>
@@ -1022,18 +1025,20 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               )}
 
               {/* Catalog Index Button */}
-              <button
-                type="button"
-                onClick={() => setCatalogOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                  catalogOpen
-                    ? 'bg-stone-100 text-stone-950 border-stone-100'
-                    : 'bg-stone-900/90 text-stone-200 border-stone-700 hover:bg-stone-800'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-                Catalog
-              </button>
+              {!walkthroughMode && (
+                <button
+                  type="button"
+                  onClick={() => setCatalogOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
+                    catalogOpen
+                      ? 'bg-stone-100 text-stone-950 border-stone-100'
+                      : 'bg-stone-900/90 text-stone-200 border-stone-700 hover:bg-stone-800'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  Catalog
+                </button>
+              )}
             </nav>
           )}
         </div>

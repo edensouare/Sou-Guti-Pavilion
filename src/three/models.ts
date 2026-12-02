@@ -5224,16 +5224,19 @@ export function createWallArtworkGroup(
 
   const artW = w * 0.88;
   const artH = h * 0.88;
-  const placeholderTex = createPlaceholderPaintingTexture(
-    exhibit.placeholderMotif ?? 0,
-    exhibit.title,
-    exhibit.accessionNumber,
-    artW / artH,
-    assets.maxAnisotropy
-  );
+  const placeholderTex = exhibit.customImageUrl
+    ? null
+    : createPlaceholderPaintingTexture(
+        exhibit.placeholderMotif ?? 0,
+        exhibit.title,
+        exhibit.accessionNumber,
+        artW / artH,
+        assets.maxAnisotropy
+      );
 
   const canvasMaterial = new THREE.MeshStandardMaterial({
     map: placeholderTex,
+    color: exhibit.customImageUrl ? 0x26221f : 0xffffff,
     roughness: 0.65,
     metalness: 0.03,
   });
@@ -5249,11 +5252,14 @@ export function createWallArtworkGroup(
         }
         const prev = canvasMaterial.map;
         canvasMaterial.map = tex;
+        canvasMaterial.color.set(0xffffff);
         canvasMaterial.needsUpdate = true;
         canvasMaterial.userData.loadedImageUrl = targetUrl;
         if (prev && prev !== tex) prev.dispose();
       })
-      .catch(() => {});
+      .catch((error) => {
+        console.error(`Failed to load artwork image for "${exhibit.id}":`, error);
+      });
   }
 
   const canvasMesh = new THREE.Mesh(

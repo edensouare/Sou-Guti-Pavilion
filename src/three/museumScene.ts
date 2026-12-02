@@ -1967,20 +1967,22 @@ export function buildMuseumWorld(
         return;
       }
       canvasMaterial.userData.targetImageUrl = imageUrl;
+      const previousMap = canvasMaterial.map;
+      canvasMaterial.map = null;
+      canvasMaterial.color.set(0x26221f);
+      canvasMaterial.needsUpdate = true;
+      if (previousMap) previousMap.dispose();
       const tex = await loadCustomImageTexture(imageUrl, maxAnisotropy);
       if (canvasMaterial.userData.targetImageUrl !== imageUrl) {
         tex.dispose();
         return;
       }
-      const oldMap = canvasMaterial.map;
       canvasMaterial.map = tex;
+      canvasMaterial.color.set(0xffffff);
       canvasMaterial.needsUpdate = true;
       canvasMaterial.userData.loadedImageUrl = imageUrl;
       handle.exhibit.customImageUrl = imageUrl;
       handle.exhibit.isPlaceholder = false;
-      if (oldMap && oldMap !== tex) {
-        oldMap.dispose();
-      }
     } else {
       canvasMaterial.userData.targetImageUrl = '';
       canvasMaterial.userData.loadedImageUrl = '';
@@ -1994,6 +1996,7 @@ export function buildMuseumWorld(
       );
       const oldMap = canvasMaterial.map;
       canvasMaterial.map = tex;
+      canvasMaterial.color.set(0xffffff);
       canvasMaterial.needsUpdate = true;
       handle.exhibit.customImageUrl = undefined;
       handle.exhibit.isPlaceholder = true;

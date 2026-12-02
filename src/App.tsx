@@ -1,11 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  MuseumViewport,
-  MuseumViewportHandle,
-} from './components/MuseumViewport';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { MuseumViewportHandle } from './components/MuseumViewport';
 import { MuseumHUD } from './components/MuseumHUD';
 import { LandingPage } from './components/LandingPage';
 import { GuidedTourOverlay } from './components/GuidedTourOverlay';
+import { RotundaBackdrop } from './components/RotundaBackdrop';
 import {
   ArtifactVariant,
   ExhibitItem,
@@ -15,6 +13,12 @@ import {
   NavigationMode,
   RoomId,
 } from './types/museum';
+
+const MuseumViewport = lazy(() =>
+  import('./components/MuseumViewport').then((module) => ({
+    default: module.MuseumViewport,
+  }))
+);
 
 const STORAGE_KEY = 'vellum_pavilion_exhibits_v1';
 
@@ -62,15 +66,6 @@ function loadSavedExhibits(): ExhibitItem[] {
         patch.artifactVariant === 'orchid_mantis'
       ) {
         return item;
-      }
-      if (
-        item.kind === 'painting' &&
-        item.customImageUrl?.startsWith('/assets/')
-      ) {
-        return {
-          ...item,
-          artifactVariant: safeVariant,
-        };
       }
       return {
         ...item,
@@ -125,6 +120,12 @@ function persistExhibitPatch(exhibits: ExhibitItem[]) {
 
 export default function App() {
   const viewportRef = useRef<MuseumViewportHandle | null>(null);
+  const tourPreviousNavigationMode = useRef<NavigationMode>('walk');
+  const pendingRoomFocus = useRef<RoomId | null>(null);
+  const [viewportReady, setViewportReady] = useState(false);
+  const handleViewportReady = useCallback(() => {
+    setViewportReady(true);
+  }, []);
   const [exhibits, setExhibits] = useState<ExhibitItem[]>(loadSavedExhibits);
   const [activeRoom, setActiveRoom] = useState<RoomId>('rotunda');
   const [navigationMode, setNavigationMode] = useState<NavigationMode>('walk');
@@ -161,8 +162,15 @@ export default function App() {
     screens: {},
   });
 
-  // Sync any persisted custom artwork images (localStorage + IndexedDB + server) on mount
   useEffect(() => {
+    if (appMode === 'landing') {
+      setViewportReady(false);
+    }
+  }, [appMode]);
+
+  // Sync scene overrides whenever the viewport mounts.
+  useEffect(() => {
+    if (!viewportReady) return;
     let cancelled = false;
     const vp = viewportRef.current;
     if (!vp) return;
@@ -195,9 +203,6 @@ export default function App() {
         const next = prev.map((item) => {
           const patch = patches[item.id];
           if (!patch) return item;
-          if (item.kind === 'painting' && item.customImageUrl?.startsWith('/assets/')) {
-            return item;
-          }
           const safeVariant =
             patch.artifactVariant && VALID_VARIANTS.has(patch.artifactVariant)
               ? patch.artifactVariant
@@ -288,9 +293,8 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-    // Only run once after mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [viewportReady]);
 
   // Global keyboard shortcuts (H toggles controls, Escape closes inspector)
   useEffect(() => {
@@ -312,11 +316,66 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const handleSelectRoom = useCallback((roomId: RoomId) => {
-    setActiveRoom(roomId);
-    setSelectedExhibitId(null);
+  useEffect(() => {
+    if (
+      !viewportReady ||
+      appMode !== 'guided_walkthrough' ||
+      navigationMode !== 'orbit'
+    ) {
+      return;
+    }
+    const exhibit = exhibits[guidedIndex];
+    if (exhibit) viewportRef.current?.focusExhibit(exhibit);
+  }, [appMode, guidedIndex, navigationMode, exhibits, viewportReady]);
+
+  useEffect(() => {
+    if (
+      !viewportReady ||
+      appMode === 'guided_walkthrough' ||
+      navigationMode !== 'orbit' ||
+      !selectedExhibitId
+    ) {
+      return;
+    }
+    const exhibit = exhibits.find((item) => item.id === selectedExhibitId);
+    if (exhibit) viewportRef.current?.focusExhibit(exhibit);
+  }, [
+    appMode,
+    exhibits,
+    navigationMode,
+    selectedExhibitId,
+    viewportReady,
+  ]);
+
+  useEffect(() => {
+    const roomId = pendingRoomFocus.current;
+    if (
+      !viewportReady ||
+      appMode !== 'free_roam' ||
+      navigationMode !== 'walk' ||
+      !roomId
+    ) {
+      return;
+    }
+    pendingRoomFocus.current = null;
     viewportRef.current?.focusRoom(roomId);
-  }, []);
+  }, [appMode, navigationMode, viewportReady]);
+
+  const handleSelectRoom = useCallback(
+    (roomId: RoomId) => {
+      setActiveRoom(roomId);
+      setSelectedExhibitId(null);
+      if (appMode === 'guided_walkthrough') {
+        const firstExhibitIndex = exhibits.findIndex(
+          (exhibit) => exhibit.roomId === roomId
+        );
+        if (firstExhibitIndex !== -1) setGuidedIndex(firstExhibitIndex);
+        return;
+      }
+      viewportRef.current?.focusRoom(roomId);
+    },
+    [appMode, exhibits]
+  );
 
   const handleSelectExhibit = useCallback(
     (id: string | null) => {
@@ -329,6 +388,24 @@ export default function App() {
     },
     [exhibits]
   );
+
+  const handleSelectCatalogExhibit = useCallback(
+    (id: string) => {
+      setNavigationMode('orbit');
+      handleSelectExhibit(id);
+    },
+    [handleSelectExhibit]
+  );
+
+  const handleExitTour = useCallback(() => {
+    setNavigationMode(tourPreviousNavigationMode.current);
+    setAppMode('free_roam');
+  }, []);
+
+  const handleReturnToLanding = useCallback(() => {
+    setNavigationMode(tourPreviousNavigationMode.current);
+    setAppMode('landing');
+  }, []);
 
   const handleSwapArtifact = useCallback(
     (id: string, variant: ArtifactVariant) => {
@@ -480,87 +557,108 @@ export default function App() {
     [resolveTargetScreenId]
   );
 
-  if (appMode === 'landing') {
-    return (
-      <LandingPage
-        onSelectMode={(mode) => {
-          setAppMode(mode);
-          if (mode === 'guided_walkthrough') {
-            setGuidedIndex(0);
-            const first = exhibits[0];
-            if (first) {
-              viewportRef.current?.focusExhibit(first);
-            }
-          }
-        }}
-        onSelectRoomAndGuide={(roomId) => {
-          setActiveRoom(roomId);
-          setAppMode('free_roam');
-          viewportRef.current?.focusRoom(roomId);
-        }}
-      />
-    );
-  }
+  const firstRotundaExhibitIndex = exhibits.findIndex(
+    (exhibit) => exhibit.roomId === 'rotunda'
+  );
+  const showCathedralLoadingBackdrop =
+    appMode === 'guided_walkthrough' &&
+    guidedIndex === firstRotundaExhibitIndex &&
+    !viewportReady;
 
   return (
     <main className="relative w-screen h-screen overflow-hidden bg-stone-950">
-      <MuseumViewport
-        ref={viewportRef}
-        navigationMode={navigationMode}
-        lightingPreset={lightingPreset}
-        onSelectExhibit={handleSelectExhibit}
-        onRoomDetected={setActiveRoom}
-        onHoverExhibit={setHoveredExhibitId}
-        onHoverHeadphone={setHoveredHeadphoneExhibitId}
-        onMediaStateChange={setMediaPlayerState}
-      />
-
-      <MuseumHUD
-        activeRoom={activeRoom}
-        navigationMode={navigationMode}
-        lightingPreset={lightingPreset}
-        exhibits={exhibits}
-        selectedExhibitId={selectedExhibitId}
-        hoveredExhibitId={hoveredExhibitId}
-        hoveredHeadphoneExhibitId={hoveredHeadphoneExhibitId}
-        hudCollapsed={hudCollapsed}
-        mediaPlayerState={mediaPlayerState}
-        mediaUploading={mediaUploading}
-        mediaUploadError={mediaUploadError}
-        initialCatalogOpen={appMode === 'artifact_catalog'}
-        onToggleHud={() => setHudCollapsed((v) => !v)}
-        onSelectRoom={handleSelectRoom}
-        onChangeNavMode={setNavigationMode}
-        onChangeLighting={setLightingPreset}
-        onSelectExhibit={handleSelectExhibit}
-        onSwapArtifact={handleSwapArtifact}
-        onToggleHeadphones={(id) => viewportRef.current?.toggleHeadphones(id)}
-        onDeselectHeadphones={() => viewportRef.current?.deselectHeadphones()}
-        onUploadMediaVideo={handleUploadMediaVideo}
-        onLoadMediaVideoUrl={handleLoadMediaVideoUrl}
-        onClearMediaVideo={handleClearMediaVideo}
-        onToggleMediaPlay={(id) => viewportRef.current?.toggleMediaPlay(resolveTargetScreenId(id))}
-        onSetMediaMuted={(m, id) => viewportRef.current?.setMediaMuted(m, resolveTargetScreenId(id))}
-        onSetMediaVolume={(v, id) => viewportRef.current?.setMediaVolume(v, resolveTargetScreenId(id))}
-        onSetMediaLoop={(l, id) => viewportRef.current?.setMediaLoop(l, resolveTargetScreenId(id))}
-        onSeekMedia={(t, id) => viewportRef.current?.seekMedia(t, resolveTargetScreenId(id))}
-        onReturnToLanding={() => setAppMode('landing')}
-      />
-
-      {appMode === 'guided_walkthrough' && (
-        <GuidedTourOverlay
-          exhibits={exhibits}
-          currentIndex={guidedIndex}
-          onSelectIndex={(idx) => {
-            setGuidedIndex(idx);
-            const item = exhibits[idx];
-            if (item) {
-              viewportRef.current?.focusExhibit(item);
+      {appMode === 'landing' ? (
+        <LandingPage
+          onSelectMode={(mode) => {
+            if (mode === 'guided_walkthrough') {
+              tourPreviousNavigationMode.current = navigationMode;
+              setNavigationMode('orbit');
+              setGuidedIndex(0);
+              setSelectedExhibitId(null);
+            } else if (mode === 'artifact_catalog') {
+              setNavigationMode('orbit');
             }
+            setAppMode(mode);
           }}
-          onExitTour={() => setAppMode('free_roam')}
-          onReturnToLanding={() => setAppMode('landing')}
+          onSelectRoomAndGuide={(roomId) => {
+            pendingRoomFocus.current = roomId;
+            setActiveRoom(roomId);
+            setNavigationMode('walk');
+            setAppMode('free_roam');
+          }}
         />
+      ) : (
+        <>
+          {showCathedralLoadingBackdrop && (
+            <img
+              src="/assets/rotunda/cathedral-loading.png"
+              alt=""
+              aria-hidden="true"
+              fetchPriority="high"
+              loading="eager"
+              decoding="async"
+              className="pointer-events-none fixed inset-0 z-10 h-full w-full object-cover object-center"
+            />
+          )}
+          <Suspense fallback={<RotundaBackdrop />}>
+            <MuseumViewport
+              ref={viewportRef}
+              onReady={handleViewportReady}
+              navigationMode={navigationMode}
+              lightingPreset={lightingPreset}
+              allowExhibitSelection={appMode !== 'guided_walkthrough'}
+              onSelectExhibit={handleSelectExhibit}
+              onRoomDetected={setActiveRoom}
+              onHoverExhibit={setHoveredExhibitId}
+              onHoverHeadphone={setHoveredHeadphoneExhibitId}
+              onMediaStateChange={setMediaPlayerState}
+            />
+          </Suspense>
+
+          <MuseumHUD
+            activeRoom={activeRoom}
+            navigationMode={navigationMode}
+            lightingPreset={lightingPreset}
+            exhibits={exhibits}
+            selectedExhibitId={selectedExhibitId}
+            hoveredExhibitId={hoveredExhibitId}
+            hoveredHeadphoneExhibitId={hoveredHeadphoneExhibitId}
+            hudCollapsed={hudCollapsed}
+            walkthroughMode={appMode === 'guided_walkthrough'}
+            mediaPlayerState={mediaPlayerState}
+            mediaUploading={mediaUploading}
+            mediaUploadError={mediaUploadError}
+            initialCatalogOpen={appMode === 'artifact_catalog'}
+            onToggleHud={() => setHudCollapsed((v) => !v)}
+            onSelectRoom={handleSelectRoom}
+            onChangeNavMode={setNavigationMode}
+            onChangeLighting={setLightingPreset}
+            onSelectExhibit={handleSelectExhibit}
+            onSelectCatalogExhibit={handleSelectCatalogExhibit}
+            onSwapArtifact={handleSwapArtifact}
+            onToggleHeadphones={(id) => viewportRef.current?.toggleHeadphones(id)}
+            onDeselectHeadphones={() => viewportRef.current?.deselectHeadphones()}
+            onUploadMediaVideo={handleUploadMediaVideo}
+            onLoadMediaVideoUrl={handleLoadMediaVideoUrl}
+            onClearMediaVideo={handleClearMediaVideo}
+            onToggleMediaPlay={(id) => viewportRef.current?.toggleMediaPlay(resolveTargetScreenId(id))}
+            onSetMediaMuted={(m, id) => viewportRef.current?.setMediaMuted(m, resolveTargetScreenId(id))}
+            onSetMediaVolume={(v, id) => viewportRef.current?.setMediaVolume(v, resolveTargetScreenId(id))}
+            onSetMediaLoop={(l, id) => viewportRef.current?.setMediaLoop(l, resolveTargetScreenId(id))}
+            onSeekMedia={(t, id) => viewportRef.current?.seekMedia(t, resolveTargetScreenId(id))}
+            onReturnToLanding={() => setAppMode('landing')}
+          />
+
+          {appMode === 'guided_walkthrough' && (
+            <GuidedTourOverlay
+              exhibits={exhibits}
+              currentIndex={guidedIndex}
+              onSelectIndex={setGuidedIndex}
+              onExitTour={handleExitTour}
+              onReturnToLanding={handleReturnToLanding}
+            />
+          )}
+        </>
       )}
     </main>
   );

@@ -42,6 +42,8 @@ export interface MuseumViewportHandle {
 interface MuseumViewportProps {
   navigationMode: NavigationMode;
   lightingPreset: LightingPreset;
+  onReady: () => void;
+  allowExhibitSelection?: boolean;
   onSelectExhibit: (exhibitId: string | null) => void;
   onRoomDetected: (roomId: RoomId) => void;
   onHoverExhibit: (exhibitId: string | null) => void;
@@ -139,6 +141,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
     {
       navigationMode,
       lightingPreset,
+      onReady,
+      allowExhibitSelection = true,
       onSelectExhibit,
       onRoomDetected,
       onHoverExhibit,
@@ -153,6 +157,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
     // Refs synced with React state so WebGL lifecycle never tears down
     const navModeRef = useRef<NavigationMode>(navigationMode);
     navModeRef.current = navigationMode;
+    const allowExhibitSelectionRef = useRef(allowExhibitSelection);
+    allowExhibitSelectionRef.current = allowExhibitSelection;
 
     const callbacksRef = useRef({
       onSelectExhibit,
@@ -411,10 +417,6 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         callbacksRef.current.onMediaStateChange?.(state);
       });
 
-      if (!isSoftwareGl) {
-        renderer.compile(world.scene, camera);
-      }
-
       // Keyboard state for WASD walk mode
       const keys: Record<string, boolean> = {};
       const onKeyDown = (e: KeyboardEvent) => {
@@ -537,13 +539,18 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         const target =
           e.target === canvas ? pickVisibleTarget(e.clientX, e.clientY) : null;
 
-        const nextExId = target?.kind === 'exhibit' ? target.id : null;
+        const nextExId =
+          allowExhibitSelectionRef.current && target?.kind === 'exhibit'
+            ? target.id
+            : null;
         const nextHpId = target?.kind === 'headphone' ? target.id : null;
 
         if (nextExId !== lastHoveredExhibitId || nextHpId !== lastHoveredHeadphoneId) {
           lastHoveredExhibitId = nextExId;
           lastHoveredHeadphoneId = nextHpId;
-          canvas.style.cursor = target
+          canvas.style.cursor =
+            target?.kind === 'headphone' ||
+            (allowExhibitSelectionRef.current && target?.kind === 'exhibit')
             ? 'pointer'
             : navModeRef.current === 'walk'
             ? walkStateRef.current.dragging
@@ -567,7 +574,10 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           const target = pickVisibleTarget(e.clientX, e.clientY);
           if (target?.kind === 'headphone') {
             world.toggleHeadphones(target.id, camera.position.x, camera.position.z);
-          } else if (target?.kind === 'exhibit') {
+          } else if (
+            allowExhibitSelectionRef.current &&
+            target?.kind === 'exhibit'
+          ) {
             callbacksRef.current.onSelectExhibit(target.id);
           }
         }
@@ -599,6 +609,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
 
       // Animation loop with software WebGL afterDraw pacing
       let frameId = 0;
+      let compileTimer = 0;
       let disposed = false;
       const clock = new THREE.Clock();
       let lastRoomCheck = 0;
@@ -752,11 +763,22 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       }
 
       tick();
+      onReady();
+
+      if (!isSoftwareGl) {
+        compileTimer = window.setTimeout(() => {
+          if (disposed) return;
+          renderer.compileAsync(world.scene, camera).catch((error) => {
+            console.error('Failed to compile museum shaders:', error);
+          });
+        }, 0);
+      }
 
       return () => {
         disposed = true;
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
+        clearTimeout(compileTimer);
         controls.removeEventListener('start', handleControlStart);
         controls.dispose();
         window.removeEventListener('keydown', onKeyDown);
