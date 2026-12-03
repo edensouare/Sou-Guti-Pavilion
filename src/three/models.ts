@@ -471,7 +471,8 @@ export function createGlassVitrineGroup(
 
 export function createArtifactModel(
   variant: ArtifactVariant,
-  assets: SharedModelAssets
+  assets: SharedModelAssets,
+  deferLoad: (load: () => void) => void
 ): THREE.Group {
   const group = new THREE.Group();
 
@@ -5076,45 +5077,48 @@ export function createArtifactModel(
     case 'xenomorph': {
       addContactShadow(group, assets.contactShadowTex, 0.56, 0.72, 0.008);
 
-      loadXenomorphDroneTemplate(assets.maxAnisotropy)
-        .then((template) => {
-          if (group.userData.disposed) return;
+      deferLoad(() => {
+        if (group.userData.disposed) return;
+        loadXenomorphDroneTemplate(assets.maxAnisotropy)
+          .then((template) => {
+            if (group.userData.disposed) return;
 
-          const clone = SkeletonUtils.clone(template) as THREE.Group;
-          clone.updateMatrixWorld(true);
-          clone.traverse((obj) => {
-            if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
-              const skinned = obj as THREE.SkinnedMesh;
-              skinned.skeleton?.update();
-              skinned.frustumCulled = false;
-              skinned.castShadow = true;
-              skinned.receiveShadow = true;
-            } else if ((obj as THREE.Mesh).isMesh) {
-              obj.frustumCulled = false;
-              obj.castShadow = true;
-              obj.receiveShadow = true;
-            }
+            const clone = SkeletonUtils.clone(template) as THREE.Group;
+            clone.updateMatrixWorld(true);
+            clone.traverse((obj) => {
+              if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+                const skinned = obj as THREE.SkinnedMesh;
+                skinned.skeleton?.update();
+                skinned.frustumCulled = false;
+                skinned.castShadow = true;
+                skinned.receiveShadow = true;
+              } else if ((obj as THREE.Mesh).isMesh) {
+                obj.frustumCulled = false;
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+              }
+            });
+
+            // Measure full upright standing height and ground soles flush at y = 0
+            const box = new THREE.Box3().setFromObject(clone);
+            const rawHeight = Math.max(0.01, box.max.y - box.min.y);
+            const targetHeight = 2.15;
+            const uniformScale = targetHeight / rawHeight;
+
+            clone.scale.setScalar(uniformScale);
+            clone.updateMatrixWorld(true);
+
+            const scaledBox = new THREE.Box3().setFromObject(clone);
+            const centerX = (scaledBox.min.x + scaledBox.max.x) * 0.5;
+            // Shift slightly forward on the basalt plinth so the standing feet sit centered while the long tail sweeps rearward
+            clone.position.set(-centerX, -scaledBox.min.y, 0.18);
+
+            group.add(clone);
+          })
+          .catch((err) => {
+            console.error('Failed to load Xenomorph GLB model:', err);
           });
-
-          // Measure full upright standing height and ground soles flush at y = 0
-          const box = new THREE.Box3().setFromObject(clone);
-          const rawHeight = Math.max(0.01, box.max.y - box.min.y);
-          const targetHeight = 2.15;
-          const uniformScale = targetHeight / rawHeight;
-
-          clone.scale.setScalar(uniformScale);
-          clone.updateMatrixWorld(true);
-
-          const scaledBox = new THREE.Box3().setFromObject(clone);
-          const centerX = (scaledBox.min.x + scaledBox.max.x) * 0.5;
-          // Shift slightly forward on the basalt plinth so the standing feet sit centered while the long tail sweeps rearward
-          clone.position.set(-centerX, -scaledBox.min.y, 0.18);
-
-          group.add(clone);
-        })
-        .catch((err) => {
-          console.error('Failed to load Xenomorph GLB model:', err);
-        });
+      });
 
       break;
       break;
@@ -7068,7 +7072,8 @@ export function createCeilingProjector(): THREE.Group {
 export function createGardenBedPlant(
   species: GardenBedSpecies,
   assets: SharedModelAssets,
-  seed = 1
+  seed: number,
+  deferLoad: (load: () => void) => void
 ): THREE.Group {
   const group = new THREE.Group();
   const rand = createTreeRng(901 + seed * 37);
@@ -7163,17 +7168,20 @@ export function createGardenBedPlant(
   const placeholder = buildBotanicalRosette(8, 0.46, 0.14, 0.22, 0x2c432b);
   group.add(placeholder);
 
-  loadGardenPlantCatalog(assets.maxAnisotropy)
-    .then((catalog) => {
-      const tpl = catalog[species];
-      if (!tpl) return;
-      const plantInstance = tpl.clone(true);
-      group.remove(placeholder);
-      group.add(plantInstance);
-    })
-    .catch((err) => {
-      console.error(`Failed to load garden plant "${species}":`, err);
-    });
+  deferLoad(() => {
+    if (group.userData.disposed) return;
+    loadGardenPlantCatalog(assets.maxAnisotropy)
+      .then((catalog) => {
+        const tpl = catalog[species];
+        if (!tpl || group.userData.disposed) return;
+        const plantInstance = tpl.clone(true);
+        group.remove(placeholder);
+        group.add(plantInstance);
+      })
+      .catch((err) => {
+        console.error(`Failed to load garden plant "${species}":`, err);
+      });
+  });
 
   return group;
 }

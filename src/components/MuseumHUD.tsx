@@ -12,15 +12,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Maximize2,
-  Play,
-  Pause,
-  Volume2,
-  VolumeX,
-  Repeat,
-  Upload,
-  Trash2,
   Film,
-  Headphones,
 } from 'lucide-react';
 import {
   ArtifactVariant,
@@ -181,7 +173,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 }) => {
   const [catalogOpen, setCatalogOpen] = useState(initialCatalogOpen ?? false);
   const [catalogFilter, setCatalogFilter] = useState<RoomId | 'all'>('all');
-  const [videoUrlInput, setVideoUrlInput] = useState('');
   const [lightboxImage, setLightboxImage] = useState<{
     url: string;
     alt: string;
@@ -195,17 +186,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   const hoveredExhibit = hoveredExhibitId
     ? exhibits.find((e) => e.id === hoveredExhibitId) ?? null
     : null;
-  const hoveredHeadphoneExhibit = hoveredHeadphoneExhibitId
-    ? exhibits.find((e) => e.id === hoveredHeadphoneExhibitId) ?? null
-    : null;
-  const activeHeadphoneExhibit = mediaPlayerState.activeHeadphoneExhibitId
-    ? exhibits.find((e) => e.id === mediaPlayerState.activeHeadphoneExhibitId) ?? null
-    : null;
-  const activeScreenStatus =
-    (selectedExhibit?.kind === 'media_screen'
-      ? mediaPlayerState.screens[selectedExhibit.id]
-      : undefined) ?? mediaPlayerState;
-
   useEffect(() => {
     if (!lightboxImage) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -261,14 +241,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
     if (kind === 'artifact_glass') return 'Glass Vitrine';
     if (kind === 'media_screen') return 'Cinema Screen';
     return '3D Sculpture';
-  };
-
-  const formatVideoTime = (sec: number) => {
-    if (!Number.isFinite(sec) || sec < 0) return '0:00';
-    const total = Math.floor(sec);
-    const m = Math.floor(total / 60);
-    const s = total % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
   return (
@@ -468,207 +440,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               </div>
             </div>
 
-            {/* Video Projection & Wired Headphone Controls */}
-            {selectedExhibit.kind === 'media_screen' && (
-              <div className="py-3 border-t border-b border-stone-800 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-stone-200">
-                    Projection Video
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onToggleHeadphones(selectedExhibit.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded border transition-colors whitespace-nowrap shrink-0 ${
-                        mediaPlayerState.activeHeadphoneExhibitId === selectedExhibit.id
-                          ? 'bg-emerald-900/70 text-emerald-100 border-emerald-500/70'
-                          : 'border-stone-700 text-stone-200 hover:bg-stone-800'
-                      }`}
-                    >
-                      <Headphones className="w-3 h-3" />
-                      {mediaPlayerState.activeHeadphoneExhibitId === selectedExhibit.id
-                        ? 'Headphones On'
-                        : 'Listen on Headphones'}
-                    </button>
-                    {activeScreenStatus.src && (
-                      <button
-                        type="button"
-                        onClick={() => onClearMediaVideo(selectedExhibit.id)}
-                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-stone-700 text-stone-300 hover:text-stone-100 hover:bg-stone-800 transition-colors whitespace-nowrap shrink-0"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        Clear
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Upload Local Video File */}
-                <label className="flex items-center justify-center gap-2 w-full px-3 py-2 text-xs font-medium rounded-md border border-stone-600 bg-stone-900 text-stone-100 hover:bg-stone-800 transition-colors cursor-pointer whitespace-nowrap">
-                  <Upload className="w-3.5 h-3.5" />
-                  {mediaUploading ? 'Uploading Video...' : 'Upload Video File'}
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm,video/quicktime,video/*"
-                    disabled={mediaUploading}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        onUploadMediaVideo(file, selectedExhibit.id);
-                      }
-                      e.target.value = '';
-                    }}
-                    className="hidden"
-                  />
-                </label>
-
-                {/* Direct Video URL Loader */}
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (videoUrlInput.trim()) {
-                      onLoadMediaVideoUrl(videoUrlInput, selectedExhibit.id);
-                      setVideoUrlInput('');
-                    }
-                  }}
-                  className="flex items-center gap-1.5"
-                >
-                  <input
-                    type="url"
-                    value={videoUrlInput}
-                    onChange={(e) => setVideoUrlInput(e.target.value)}
-                    placeholder="Paste direct MP4 or WebM URL"
-                    className="flex-1 min-w-0 px-2.5 py-1.5 text-xs rounded-md bg-stone-950 border border-stone-700 text-stone-100 placeholder:text-stone-500 focus:outline-none focus:border-slate-300"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 text-xs font-medium rounded-md bg-stone-100 text-stone-950 hover:bg-white transition-colors whitespace-nowrap shrink-0"
-                  >
-                    Load
-                  </button>
-                </form>
-
-                {(mediaUploadError || activeScreenStatus.error) && (
-                  <p className="text-xs text-rose-300 leading-snug">
-                    {mediaUploadError || activeScreenStatus.error}
-                  </p>
-                )}
-
-                {activeScreenStatus.src && (
-                  <div className="space-y-2.5 pt-2 border-t border-stone-800/80">
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-stone-400">
-                      <span className="truncate text-stone-200 font-medium">
-                        {activeScreenStatus.fileName || 'Active Video'}
-                      </span>
-                      {activeScreenStatus.videoWidth > 0 && (
-                        <span className="font-mono-tabular shrink-0">
-                          {activeScreenStatus.videoWidth} × {activeScreenStatus.videoHeight}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Timeline Scrub */}
-                    <div className="space-y-1">
-                      <input
-                        type="range"
-                        min={0}
-                        max={activeScreenStatus.duration || 1}
-                        step={0.1}
-                        value={Math.min(
-                          activeScreenStatus.currentTime,
-                          activeScreenStatus.duration || 1
-                        )}
-                        onChange={(e) =>
-                          onSeekMedia(Number(e.target.value), selectedExhibit.id)
-                        }
-                        aria-label="Video playback position"
-                        className="w-full accent-stone-200 cursor-pointer"
-                      />
-                      <div className="flex justify-between text-[11px] text-stone-400 font-mono-tabular">
-                        <span>{formatVideoTime(activeScreenStatus.currentTime)}</span>
-                        <span>{formatVideoTime(activeScreenStatus.duration)}</span>
-                      </div>
-                    </div>
-
-                    {/* Play / Headphone Audio / Loop / Volume Controls */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onToggleMediaPlay(selectedExhibit.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md bg-stone-100 text-stone-950 hover:bg-white transition-colors whitespace-nowrap shrink-0"
-                        >
-                          {activeScreenStatus.isPlaying ? (
-                            <>
-                              <Pause className="w-3.5 h-3.5" />
-                              Pause
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-3.5 h-3.5" />
-                              Play
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSetMediaMuted(
-                              !activeScreenStatus.isMuted,
-                              selectedExhibit.id
-                            )
-                          }
-                          className="p-1.5 rounded-md border border-stone-700 text-stone-200 hover:bg-stone-800 transition-colors"
-                          aria-label={
-                            activeScreenStatus.isMuted ? 'Listen on headphones' : 'Mute headphones'
-                          }
-                          title={
-                            activeScreenStatus.isMuted ? 'Listen on headphones' : 'Mute headphones'
-                          }
-                        >
-                          {activeScreenStatus.isMuted || activeScreenStatus.volume === 0 ? (
-                            <VolumeX className="w-3.5 h-3.5" />
-                          ) : (
-                            <Volume2 className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSetMediaLoop(!activeScreenStatus.loop, selectedExhibit.id)
-                          }
-                          className={`p-1.5 rounded-md border transition-colors ${
-                            activeScreenStatus.loop
-                              ? 'bg-stone-100 text-stone-950 border-stone-100'
-                              : 'border-stone-700 text-stone-300 hover:bg-stone-800'
-                          }`}
-                          aria-label="Toggle loop playback"
-                          title={
-                            activeScreenStatus.loop ? 'Loop enabled' : 'Loop disabled'
-                          }
-                        >
-                          <Repeat className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-
-                      <input
-                        type="range"
-                        min={0}
-                        max={1}
-                        step={0.01}
-                        value={activeScreenStatus.isMuted ? 0 : activeScreenStatus.volume}
-                        onChange={(e) =>
-                          onSetMediaVolume(Number(e.target.value), selectedExhibit.id)
-                        }
-                        aria-label="Headphone volume"
-                        className="w-20 accent-stone-200 cursor-pointer"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Replacement Controls for 3D Artifacts */}
             {selectedExhibit.kind !== 'painting' &&
               selectedExhibit.kind !== 'media_screen' && (
@@ -825,35 +596,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
       {/* Bottom Dock Container (Centered, Collapsible, Zero Viewport Clutter) */}
       <div className="flex flex-col items-center pb-4 px-3 gap-2">
-        {/* Active Wired Headphones Banner */}
-        {activeHeadphoneExhibit && (
-          <button
-            type="button"
-            onClick={onDeselectHeadphones}
-            className="pointer-events-auto inline-flex items-center rounded-md border border-emerald-600/60 bg-emerald-950/90 px-3.5 py-1.5 text-xs text-emerald-100 shadow-md transition-colors hover:bg-emerald-800/80"
-            style={{ backgroundColor: 'rgba(16, 28, 24, 0.92)' }}
-          >
-            Take Off
-          </button>
-        )}
-
-        {/* Quiet Hover Readout */}
-        {hoveredHeadphoneExhibit && !activeHeadphoneExhibit ? (
-          <div
-            className="pointer-events-none inline-flex items-center gap-2 px-3.5 py-1.5 rounded-md border border-emerald-500/50 text-xs text-stone-100 shadow-md"
-            style={{ backgroundColor: 'rgba(20, 24, 22, 0.92)' }}
-          >
-            <Headphones className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            <span className="font-medium">
-              Wired Headphones · {hoveredHeadphoneExhibit.title}
-            </span>
-            <span className="text-emerald-200/90">
-              · Click to listen
-            </span>
-          </div>
-        ) : (
-          hoveredExhibit &&
-          !selectedExhibit && (
+        {hoveredExhibit && !selectedExhibit && (
             <div
               className="pointer-events-none px-3.5 py-1.5 rounded-md border border-stone-700/70 text-xs text-stone-200 shadow-md"
               style={{ backgroundColor: 'rgba(22, 20, 18, 0.9)' }}
@@ -864,7 +607,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               <span className="font-medium">{hoveredExhibit.title}</span>
               <span className="text-stone-400 ml-2">· Click to inspect</span>
             </div>
-          )
         )}
 
         {/* Walk Hint when in Walk mode */}

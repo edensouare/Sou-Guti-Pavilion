@@ -1861,6 +1861,31 @@ export function createChalkHeartStoneTextures(maxAnisotropy: number): {
   };
 }
 
+const galleryPreviews: Record<string, string> = {
+  "/assets/aistudio/DSCF9289_66e74c13.JPG": "/assets/gallery/aistudio-DSCF9289_66e74c13.webp",
+  "/assets/aistudio/IMG_0167_626a68a2.JPG": "/assets/gallery/aistudio-IMG_0167_626a68a2.webp",
+  "/assets/aistudio/IMG_0191_ff016be8.JPEG": "/assets/gallery/aistudio-IMG_0191_ff016be8.webp",
+  "/assets/aistudio/IMG_0871_8be11beb.JPEG": "/assets/gallery/aistudio-IMG_0871_8be11beb.webp",
+  "/assets/aistudio/IMG_2762_746eba29.jpeg": "/assets/gallery/aistudio-IMG_2762_746eba29.webp",
+  "/assets/aistudio/IMG_7707_cb57a4e2.jpg": "/assets/gallery/aistudio-IMG_7707_cb57a4e2.webp",
+  "/assets/aistudio/IMG_8733_68463f0a.jpeg": "/assets/gallery/aistudio-IMG_8733_68463f0a.webp",
+  "/assets/aistudio/IMG_9382_c0a99c79.JPEG": "/assets/gallery/aistudio-IMG_9382_c0a99c79.webp",
+  "/assets/aistudio/IMG_9998_c00bf221.JPG": "/assets/gallery/aistudio-IMG_9998_c00bf221.webp",
+  "/assets/cloister/paint-courtyard-e.jpg": "/assets/gallery/cloister-paint-courtyard-e.webp",
+  "/assets/cloister/paint-courtyard-w.jpg": "/assets/gallery/cloister-paint-courtyard-w.webp",
+  "/assets/crimson/paint-east-n.jpg": "/assets/gallery/crimson-paint-east-n.webp",
+  "/assets/crimson/paint-east-ne.jpg": "/assets/gallery/crimson-paint-east-ne.webp",
+  "/assets/crimson/paint-east-s.jpg": "/assets/gallery/crimson-paint-east-s.webp",
+  "/assets/crimson/paint-east-se.jpg": "/assets/gallery/crimson-paint-east-se.webp",
+  "/assets/rotunda/paint-rotunda-s.jpg": "/assets/gallery/rotunda-paint-rotunda-s.webp",
+  "/assets/rotunda/paint-rotunda-se.jpg": "/assets/gallery/rotunda-paint-rotunda-se.webp",
+  "/assets/rotunda/paint-rotunda-sw.jpg": "/assets/gallery/rotunda-paint-rotunda-sw.webp",
+  "/assets/vault/paint-giger.jpg": "/assets/gallery/vault-paint-giger.webp",
+  "/assets/vault/paint-west-n.jpg": "/assets/gallery/vault-paint-west-n.webp",
+  "/assets/vault/paint-west-s.jpg": "/assets/gallery/vault-paint-west-s.webp",
+  "/assets/vault/paint-west-w.jpg": "/assets/gallery/vault-paint-west-w.webp"
+};
+
 export function loadCustomImageTexture(
   imageUrl: string,
   maxAnisotropy: number
@@ -1891,7 +1916,7 @@ export function loadCustomImageTexture(
       resolve(tex);
     };
     img.onerror = (err) => reject(err);
-    img.src = imageUrl;
+    img.src = galleryPreviews[imageUrl] ?? imageUrl;
   });
 }
 
@@ -2095,7 +2120,7 @@ export function createMediaScreenStandbyTexture(maxAnisotropy: number): THREE.Ca
 
   ctx.fillStyle = 'rgba(218, 208, 194, 0.76)';
   ctx.font = '400 17px sans-serif';
-  ctx.fillText('Click screen to upload a video', w / 2, h / 2 + 88);
+  ctx.fillText('Media Room Projection', w / 2, h / 2 + 88);
 
   ctx.fillStyle = 'rgba(216, 182, 122, 0.62)';
   ctx.font = '500 13px monospace';

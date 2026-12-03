@@ -95,6 +95,7 @@ export interface MuseumWorld {
   setMediaVolume: (volume: number, exhibitId?: string) => void;
   setMediaLoop: (loop: boolean, exhibitId?: string) => void;
   seekMedia: (timeSec: number, exhibitId?: string) => void;
+  loadNearbyModels: (x: number, z: number) => void;
   updateSpatialAudio: (camX: number, camZ: number) => void;
   getMediaState: () => MediaPlayerState;
   subscribeMediaState: (listener: (state: MediaPlayerState) => void) => () => void;
@@ -127,6 +128,17 @@ export function buildMuseumWorld(
   isSoftwareGl: boolean
 ): MuseumWorld {
   const scene = new THREE.Scene();
+  const pendingModels = new Set<{ x: number; z: number; load: () => void }>();
+  function deferAt(x: number, z: number) {
+    return (load: () => void) => { pendingModels.add({ x, z, load }); };
+  }
+  function loadNearbyModels(x: number, z: number) {
+    for (const model of pendingModels) {
+      if (Math.hypot(x - model.x, z - model.z) > 14) continue;
+      pendingModels.delete(model);
+      model.load();
+    }
+  }
 
   // Studio environment reflections (RoomEnvironment) for refractive glass & dark metals
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -159,7 +171,7 @@ export function buildMuseumWorld(
   scene.add(moonKeyLight.target);
   if (!isSoftwareGl) {
     moonKeyLight.castShadow = true;
-    moonKeyLight.shadow.mapSize.set(2048, 2048);
+    moonKeyLight.shadow.mapSize.set(1024, 1024);
     moonKeyLight.shadow.camera.near = 2;
     moonKeyLight.shadow.camera.far = 80;
     const d = 28;
@@ -1094,7 +1106,7 @@ export function buildMuseumWorld(
         px = sideSign * 9.55;
       }
       const species = bedSpeciesCycle[(i * 3 + sideIdx * 5) % bedSpeciesCycle.length];
-      const plant = createGardenBedPlant(species, assets, sideIdx * 100 + i + 1);
+      const plant = createGardenBedPlant(species, assets, sideIdx * 100 + i + 1, deferAt(px, pz));
       plant.position.set(px, 0.11, pz);
       plant.rotation.y = ((i * 1.618 + sideIdx * 2.1) % (Math.PI * 2));
       const scale = 0.86 + ((i * 17 + sideIdx * 7) % 35) / 100;
@@ -1368,7 +1380,8 @@ export function buildMuseumWorld(
         : plinthH;
       const model = createArtifactModel(
         exhibit.artifactVariant ?? 'guadalajara_cathedral',
-        assets
+        assets,
+        deferAt(exhibit.position[0], exhibit.position[2])
       );
       artifactHolder.add(model);
       root.add(artifactHolder);
@@ -2018,7 +2031,8 @@ export function buildMuseumWorld(
       handle.artifactHolder.remove(child);
     }
 
-    const nextModel = createArtifactModel(variant, assets);
+    const [x, , z] = handle.exhibit.position;
+    const nextModel = createArtifactModel(variant, assets, deferAt(x, z));
     handle.artifactHolder.add(nextModel);
     handle.exhibit.artifactVariant = variant;
     if (nextModel.userData.rotatesSlowly) {
@@ -2063,6 +2077,8 @@ export function buildMuseumWorld(
   }
 
   function dispose() {
+    pendingModels.clear();
+    scene.traverse(obj => { obj.userData.disposed = true; });
     screensMap.forEach((rt) => {
       rt.videoEl.pause();
       rt.videoEl.removeAttribute('src');
@@ -2117,6 +2133,7 @@ export function buildMuseumWorld(
     setMediaVolume,
     setMediaLoop,
     seekMedia,
+    loadNearbyModels,
     updateSpatialAudio,
     getMediaState,
     subscribeMediaState,

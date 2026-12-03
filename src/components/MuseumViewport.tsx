@@ -360,7 +360,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
       renderer.setPixelRatio(
-        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2)
+        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5)
       );
       renderer.setSize(container.clientWidth, container.clientHeight);
       renderer.shadowMap.enabled = !isSoftwareGl;
@@ -744,6 +744,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           lastRoomCheck = elapsed;
           const probePos =
             navModeRef.current === 'walk' ? camera.position : controls.target;
+          world.loadNearbyModels(probePos.x, probePos.z);
           const detected = resolveRoomFromPosition(probePos.x, probePos.z);
           if (detected !== currentReportedRoom) {
             currentReportedRoom = detected;
