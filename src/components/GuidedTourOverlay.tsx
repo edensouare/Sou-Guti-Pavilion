@@ -13,57 +13,57 @@ interface GuidedTourOverlayProps {
 
 const CURATOR_NARRATIONS: Record<string, string> = {
   'art-astrolabe':
-    'Look from the cathedral portals up to the ribbed dome and twin illuminated spires. This miniature brings centuries of Guadalajara architecture into the heart of the rotunda.',
+    'Look from the cathedral portals... up to the ribbed dome... and to the twin illuminated spires. During our trip to Guadalajara in January, Jay and I had dinner in Jalisco overlooking this historical piece of Guadalajaran architecture. I found it neccessary to bring this miniature rendition into the heart of the rotunda!',
   'glass-amphora':
-    'The orchid mantis almost disappears among the blossoms, turning camouflage into a form of display. Notice how the vitrine makes the whole flower bower feel like a small world.',
+    'The orchid mantis almost disappears among the blossoms, turning camouflage into a form of display. Notice how the glass vitrine gives the orchid mantis it’s own small world full of one of Jay’s favorite plants.',
   'glass-orrery':
-    'The strawberry mascot greets you with bright colors, tiny seeds, and two peace signs. Its playful expression brings a note of everyday joy to the formal gallery.',
+    'The strawberry mascot (Jay calls it a strawberry vape) greets you with bright colors, tiny seeds, and two peace signs. Its playful expression brings a note of everyday joy to the formal gallery.',
   'paint-rotunda-s':
-    'Warm light filters through the oaks as the two figures frame their faces with their hands. The golden hour makes this quiet courtyard moment feel suspended in time.',
+    'Warm light filters through the oaks as Jay and I frame our faces with our hands. The golden hour makes this sirene moment in Missouri feel suspended in time.',
   'paint-rotunda-sw':
-    'A mirror turns a simple portrait into a study of framing and reflection. Look for the second border formed by the warm wood around the glass.',
+    'A mirror turns a simple portrait into a study of framing and reflection... look for the second border formed by the warm wood around the glass. Jay and I took this mirror-selfie when she came to Texas during the last date of the Death Race Tour.',
   'paint-rotunda-se':
-    'The portrait brings the Rivercrest Strawberry mascot into the gallery itself. Shared gestures and the bakery setting give this image the feel of a personal celebration.',
+    'The portrait brings the Rivercrest Strawberry mascot into the gallery once again. Shared gestures and the strawberry festival setting give this image the feel of a sweet celebration.',
   'paint-rotunda-w':
-    'The oversized orange hood and red beads make this portrait impossible to mistake for a formal sitting. Its direct, playful styling gives the rotunda a candid counterpoint.',
+    'Jay’s orange Pochita hat makes this portrait impossible to mistake for a formal sitting. Its direct, playful styling gives the rotunda a candid counterpoint, fitting for a picture taken the day we met and first time hanging out.',
   'glass-geode':
-    'Follow the natural fissures toward the carved basin, then find the pink chalk heart and its initials. The work makes a small personal inscription feel precious enough to preserve.',
+    'Follow the natural fissures toward the carved basin, then find the pink chalk heart and our initials. The work makes a small personal inscription feel precious enough to preserve!',
   'glass-demie-poupee':
-    'Bellmer’s articulated half-figure brings painted wood, plaid ribbons, and a single ribbed sock into uneasy balance. Notice how the fragments make the pose feel both constructed and intimate.',
+    'Hans Bellmer is one of my favorite artists, and seeing this piece in New York remains a cherished memory. Jay surprised me with that visit for my birthday. Notice how the articulated wooden figure and soft fabric ribbons balance delicacy with unease.',
   'paint-east-nara':
-    'The sideways glance and bold red words hold two feelings at once: longing and defiance. Take in how the distressed collage ground keeps the message from feeling polished.',
+    'The sideways glance and bold red words hold two feelings at once: longing and defiance. Take in how the distressed collage ground keeps the message from feeling polished. This is a portrait of a moment, not a finished product, and it reminds me of being in a long-distance relationship with Jay.',
   'paint-east-n':
-    'Amber stalactites and limestone folds surround this flash portrait in the cavern. The underground setting turns a direct photograph into a scene of discovery.',
+    'Amber stalactites and limestone folds surround this flash portrait in the cave. The underground setting turns a direct photograph into a scene of discovery.',
   'paint-east-s':
-    'Ink lines and watercolor give this character study a hand-made immediacy. Look at how the raised sunglasses and relaxed pose define the subject without a formal backdrop.',
+    'Jay commissioned Michael to create this art piece of me inspired by the artstyle of one of my favorite mangaka, Hirohiko Araki.',
   'paint-east-ne':
     'Four frames turn a single sitting into a small sequence of changing expressions. The dark curtain keeps your attention on the affectionate shifts between poses.',
   'paint-east-se':
-    'This rooftop Polaroid catches an embrace at the edge of dusk. The distant spire and palm fronds place a private moment against a broad evening horizon.',
+    'This rooftop Polaroid catches an embrace at the edge of dusk. The distant spire and palm fronds place a private moment against a broad horizon.',
   'paint-east-nw':
-    'An ornate silver-and-black mirror border echoes the portrait’s reflective setting. Notice how the greenery and iron railing carry the scene beyond the frame.',
+    'The ornate silver-and-black mirror border echoes the portrait’s reflective setting. Notice how the peek of greenery and iron railing carry the scene beyond the frame.',
   'paint-east-n-right':
-    'A flash-lit parking lot becomes an unexpectedly intimate portrait setting. The striped collar and embroidered cap hold their detail against the dark night.',
+    'A flash-lit parking lot becomes an unexpectedly intimate portrait setting. Our matching collars hold their detail against the dark night.',
   'paint-east-sw':
-    'The high viewpoint brings the viewer close to the subject. Warm plaster and dark leather create a restrained contrast around this candid indoor portrait.',
+    'The high viewpoint brings the viewer close to the subject. This is the first selfie Jay and I took together, sent to my sibling. The direct flash and close framing make the moment feel immediate and personal.',
   'glass-bust':
-    'A small black-and-white photobooth print is given the weight of a sculptural plaque. The bronze trim and corner studs turn an everyday keepsake into an object for close looking.',
+    'This was taken during the "Machine Behind the Art: Inside JR’s Printing Press" art installation at The Momentary in Bentonville, AR. Visitors take portraits and leave with a 4.5‑ft × 3‑ft print! Much larger in real life, this small black-and-white photobooth print is given the weight of a sculptural plaque, turing this miniture version of our keepsake into an object for close looking.',
   'glass-porcelain':
-    'The drone’s elongated cranium, ribbed body, and sweeping tail create a silhouette that seems to keep unfolding. Walk around it to see how the skeletal forms connect.',
+    'H.R. Giger is one of Jay’s favorite artists. The drone’s elongated cranium, ribbed body, and sweeping tail create a silhouette that seems to keep unfolding. Walk around it to see how the skeletal forms connect.',
   'paint-west-giger':
     'Three serene metallic faces emerge from a dense network of ribs and conduits. Look between the figures to see how the repeated forms make the triptych feel continuous.',
   'paint-west-n':
-    'Painted Corinthian columns lead the eye through a sunlit promenade. The banners and palms add a human, welcoming scale to the grand architecture.',
+    'Painted columns lead the eye through a sunlit promenade. The banners and palms add a human, welcoming scale to the grand architecture within the Foco Tonal.',
   'paint-west-s':
-    'Direct flash catches a dinner table, plated food, wine, and a carved tiki mug in one bright moment. The timestamp gives this personal gathering the feeling of an entry in a visual diary.',
+    'Direct flash catches a dinner table, plated food, wine, and a carved tiki mug in one bright moment. The timestamp gives this personal moment during our 5 month anniversary the feeling of an entry in a visual diary.',
   'paint-west-w':
-    'A hillside cross glows above the city as the two figures lean together in silhouette. The fading lights draw the eye from their closeness out toward the twilight horizon.',
+    'A hillside cross glows above the city as Jay and I lean together in silhouette. The fading lights draw the eye from their closeness out toward the twilight horizon.',
   'paint-west-en':
-    'The matching sheet masks and playful headband make this portrait feel like a shared ritual. The direct flash preserves the spontaneity of the moment.',
+    'The matching sheet masks and cute headband make this portrait feel like a shared evening ritual. The direct flash preserves the spontaneity of the moment.',
   'paint-west-es':
-    'A Polaroid rests beside a miniature figure on a glowing dashboard. The layered lights place this small keepsake inside the larger night-time drive.',
+    'A Polaroid of me rests beside Jay and I’s alien-pig son on Prius #3’s glowing dashboard. This was taken during one (of several) of Jay’s late-night drives back to Arkansas after visiting me in Texas.',
   'paint-west-se':
-    'Tortillas, limes, radishes, hibiscus drinks, and soju gather across a plaid tablecloth. The wide view makes the supper itself feel like a portrait of everyone around it.',
+    'Tortillas, limes, radishes, hibiscus drinks, and soju gather across a tablecloth. The wide view makes the supper itself feel like a portrait of everyone around it.',
   'paint-west-easel':
     'A seated portrait pairs an autumn bench with a blue-clothed bear among fallen oak leaves. The easel presentation makes this outdoor memory feel freshly brought into the room.',
   'screen-media-main':
@@ -202,9 +202,22 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
         <h1 className="font-display text-xl font-semibold leading-tight text-white sm:text-2xl">
           {currentExhibit.title}
         </h1>
-        <p className="mt-1 text-xs text-stone-300">
-          {currentExhibit.artistOrOrigin} · {currentExhibit.year}
-        </p>
+        <div className="mt-2 space-y-1 text-xs text-stone-300">
+          {currentExhibit.artist && (
+            <p>
+              <span className="font-medium text-stone-100">Artist</span>{' '}
+              {currentExhibit.artist}
+            </p>
+          )}
+          <p>
+            <span className="font-medium text-stone-100">Origin / Location</span>{' '}
+            {currentExhibit.originLocation}
+          </p>
+          <p>
+            <span className="font-medium text-stone-100">Year</span>{' '}
+            {currentExhibit.year}
+          </p>
+        </div>
         <p className="mt-3 text-xs leading-5 text-stone-200">
           {currentExhibit.description}
         </p>

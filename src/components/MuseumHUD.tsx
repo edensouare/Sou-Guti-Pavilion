@@ -450,9 +450,22 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               <h2 className="font-display text-2xl font-semibold text-stone-50 leading-tight">
                 {selectedExhibit.title}
               </h2>
-              <p className="text-xs text-stone-400 mt-1">
-                {selectedExhibit.artistOrOrigin} · {selectedExhibit.year}
-              </p>
+              <div className="mt-2 space-y-1 text-xs text-stone-400">
+                {selectedExhibit.artist && (
+                  <p>
+                    <span className="font-medium text-stone-300">Artist</span>{' '}
+                    {selectedExhibit.artist}
+                  </p>
+                )}
+                <p>
+                  <span className="font-medium text-stone-300">Origin / Location</span>{' '}
+                  {selectedExhibit.originLocation}
+                </p>
+                <p>
+                  <span className="font-medium text-stone-300">Year</span>{' '}
+                  {selectedExhibit.year}
+                </p>
+              </div>
             </div>
 
             {/* Video Projection & Wired Headphone Controls */}
