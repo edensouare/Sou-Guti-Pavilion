@@ -63,15 +63,15 @@ const CURATOR_NARRATIONS: Record<string, string> = {
   'paint-west-es':
     'A Polaroid of me rests beside Jay and I’s alien-pig son on Prius #3’s glowing dashboard. This was taken during one (of several) of Jay’s late-night drives back to Arkansas after visiting me in Texas.',
   'paint-west-se':
-    'Tortillas, limes, radishes, hibiscus drinks, and soju gather across a tablecloth. The wide view makes the supper itself feel like a portrait of everyone around it.',
+    'Tortillas, limes, radishes, hibiscus drinks, and soju spread across a tablecloth. The wide composition turns the meal into a portrait of those gathered around the table.',
   'paint-west-easel':
-    'A seated portrait pairs an autumn bench with a blue-clothed bear among fallen oak leaves. The easel presentation makes this outdoor memory feel freshly brought into the room.',
+    'A seated portrait pairs Jay on an autumn bench with a blue-clothed bear among fallen oak leaves. The easel presentation makes this outdoor memory feel freshly brought into the room.',
   'screen-media-main':
-    'This projection is designed to be watched in motion rather than at a glance. Settle into the dark room, and use the nearby headphones if you would like to listen.',
+    'This projection is designed to be watched in motion rather than at a glance. Settle into the dark room, and use the nearby headphones if you would like to listen. Jay made this edit of us for our one month anniversary. My Tamagotchi :3',
   'screen-media-back-left':
-    'Mallards cross a lake in the blue light of dusk. Let the repeating movement slow your pace before continuing through the screening room.',
+    'Mallards cross a lake in the blue light of dusk. Let the repeating movement slow your pace before continuing through the screening room. Shot during a pinic in the park, this video was edited by Jay.',
   'screen-media-back-right':
-    'Monochrome photobooth frames meet drifting sakura blossoms in this animated collage. Watch how the moving petals soften the crisp grid of portraits.',
+    'You may notice that this is a video edit of the RetroGraphy Four-Frame Strip. Monochrome photobooth frames meet drifting sakura blossoms in this animated collage. Watch how the moving petals soften the crisp grid of portraits.',
   'art-sundial':
     'The crescent and gnomon rise above the reflecting pool, where their shadows can shift with the light. Imagine the sculpture marking time across the courtyard.',
   'glass-bonsai':
@@ -83,7 +83,7 @@ const CURATOR_NARRATIONS: Record<string, string> = {
   'paint-courtyard-e':
     'In this companion view, striped gloves and glowing lights frame a second encounter with the holiday Minion. Compare its leaning pose with the portrait across the loggia.',
   'art-chessboard':
-    'Descend into the sunken court and take in the scale of the marble-and-basalt board. The monumental setting turns a familiar game into a place to explore.',
+    'Descend into the game court and take in the scale of the marble-and-basalt board. The monumental setting turns a familiar game into a place to explore.',
 };
 
 const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
