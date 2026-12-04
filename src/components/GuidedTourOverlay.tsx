@@ -20,19 +20,19 @@ const CURATOR_NARRATIONS: Record<string, string> = {
   'glass-orrery':
     'The strawberry mascot (Jay calls it a strawberry vape) greets you with bright colors, tiny seeds, and two peace signs. Its playful expression brings a note of everyday joy to the formal gallery.',
   'paint-rotunda-s':
-    'Warm light filters through the oaks as Jay and I frame our faces with our hands. The golden hour makes this sirene moment in Missouri feel suspended in time.',
+    'Warm light filters through the oak trees as Jay and I frame our faces with our hands. The golden hour makes this sirene moment in Missouri feel suspended in time.',
   'paint-rotunda-sw':
-    'A mirror turns a simple portrait into a study of framing and reflection... look for the second border formed by the warm wood around the glass. Jay and I took this mirror-selfie when she came to Texas during the last date of the Death Race Tour.',
+    'A mirror turns a simple portrait into a study of framing and reflection... look for the second border formed by the warm wood around the glass. Jay and I took this mirror-selfie when she came to Texas during the last date of the PVRC Death Race Tour.',
   'paint-rotunda-se':
-    'The portrait brings the Rivercrest Strawberry mascot into the gallery once again. Shared gestures and the strawberry festival setting give this image the feel of a sweet celebration.',
+    'The portrait brings the Rivercrest Strawberry mascot into the gallery once again. Shared gestures and the strawberry festival setting give this image the feel of a sweet, yummy celebration.',
   'paint-rotunda-w':
-    'Jay’s orange Pochita hat makes this portrait impossible to mistake for a formal sitting. Its direct, playful styling gives the rotunda a candid counterpoint, fitting for a picture taken the day we met and first time hanging out.',
+    'Jay’s orange Pochita hat selfie was taken during our first time hanging out.',
   'glass-geode':
     'Follow the natural fissures toward the carved basin, then find the pink chalk heart and our initials. The work makes a small personal inscription feel precious enough to preserve!',
   'glass-demie-poupee':
-    'Hans Bellmer is one of my favorite artists, and seeing this piece in New York remains a cherished memory. Jay surprised me with that visit for my birthday. Notice how the articulated wooden figure and soft fabric ribbons balance delicacy with unease.',
+    'Hans Bellmer is one of my favorite artists! Jay surprised me with a visit to the New Museum in New York to see this piece for my birthday. Notice how the wooden figure and soft fabric ribbons balance delicacy with unease.',
   'paint-east-nara':
-    'The sideways glance and bold red words hold two feelings at once: longing and defiance. Take in how the distressed collage ground keeps the message from feeling polished. This is a portrait of a moment, not a finished product, and it reminds me of being in a long-distance relationship with Jay.',
+    'The sideways glance and bold red words hold two feelings at once: longing and defiance. Take in how the distressed background keeps the message from feeling polished. This is a portrait of a moment, not a finished product, and it reminds me of the feeling of being in a long-distance relationship.',
   'paint-east-n':
     'Amber stalactites and limestone folds surround this flash portrait in the cave. The underground setting turns a direct photograph into a scene of discovery.',
   'paint-east-s':
@@ -42,19 +42,19 @@ const CURATOR_NARRATIONS: Record<string, string> = {
   'paint-east-se':
     'This rooftop Polaroid catches an embrace at the edge of dusk. The distant spire and palm fronds place a private moment against a broad horizon.',
   'paint-east-nw':
-    'The ornate silver-and-black mirror border echoes the portrait’s reflective setting. Notice how the peek of greenery and iron railing carry the scene beyond the frame.',
+    'The silver-and-black mirror border echoes the portrait’s reflective setting. Notice how the peek of greenery and iron railing carry the scene beyond the frame.',
   'paint-east-n-right':
-    'A flash-lit parking lot becomes an unexpectedly intimate portrait setting. Our matching collars hold their detail against the dark night.',
+    'A flash-lit parking lot becomes an unexpectedly intimate portrait setting.',
   'paint-east-sw':
     'The high viewpoint brings the viewer close to the subject. This is the first selfie Jay and I took together, sent to my sibling. The direct flash and close framing make the moment feel immediate and personal.',
   'glass-bust':
-    'This was taken during the "Machine Behind the Art: Inside JR’s Printing Press" art installation at The Momentary in Bentonville, AR. Visitors take portraits and leave with a 4.5‑ft × 3‑ft print! Much larger in real life, this small black-and-white photobooth print is given the weight of a sculptural plaque, turing this miniture version of our keepsake into an object for close looking.',
+    'This was taken during the "Machine Behind the Art: Inside JR’s Printing Press" art installation at The Momentary in Bentonville, AR. Visitors take a photobooth portrait and leave with a 4.5‑ft × 3‑ft print! Much larger in real life, this small black-and-white rendition is given the weight of a sculptural plaque, turing this miniture version of our keepsake into an object for close looking.',
   'glass-porcelain':
     'H.R. Giger is one of Jay’s favorite artists. The drone’s elongated cranium, ribbed body, and sweeping tail create a silhouette that seems to keep unfolding. Walk around it to see how the skeletal forms connect.',
   'paint-west-giger':
-    'Three serene metallic faces emerge from a dense network of ribs and conduits. Look between the figures to see how the repeated forms make the triptych feel continuous.',
+    'Three serene metallic faces emerge from a dense network of ribs and conduits. Look between the figures to see how the repeated forms make the portrait feel continuous.',
   'paint-west-n':
-    'Painted columns lead the eye through a sunlit promenade. The banners and palms add a human, welcoming scale to the grand architecture within the Foco Tonal.',
+    'Painted columns lead the eye through a sunlit promenade. The banners and palms add a welcoming scale to the grand architecture within the Foco Tonal.',
   'paint-west-s':
     'Direct flash catches a dinner table, plated food, wine, and a carved tiki mug in one bright moment. The timestamp gives this personal moment during our 5 month anniversary the feeling of an entry in a visual diary.',
   'paint-west-w':
@@ -66,23 +66,23 @@ const CURATOR_NARRATIONS: Record<string, string> = {
   'paint-west-se':
     'Tortillas, limes, radishes, hibiscus drinks, and soju spread across a tablecloth. The wide composition turns the meal into a portrait of those gathered around the table.',
   'paint-west-easel':
-    'A seated portrait pairs Jay on an autumn bench with a blue-clothed bear among fallen oak leaves. The easel presentation makes this outdoor memory feel freshly brought into the room.',
+    'A seated portrait pairs Jay and bear on an autumn bench among fallen oak leaves. The easel presentation makes this outdoor memory feel freshly brought into the room.',
   'screen-media-main':
     'This projection is designed to be watched in motion rather than at a glance. Settle into the dark room, and use the nearby headphones if you would like to listen. Jay made this edit of us for our one month anniversary. My Tamagotchi :3',
   'screen-media-back-left':
-    'Mallards cross a lake in the blue light of dusk. Let the repeating movement slow your pace before continuing through the screening room. Shot during a pinic in the park, this video was edited by Jay.',
+    'Mallards cross a lake in the blue light of dusk. Let the repeating movement slow your pace before continuing through the screening room. Shot during a picnic in the park and edited by Jay.',
   'screen-media-back-right':
     'You may notice that this is a video edit of the RetroGraphy Four-Frame Strip. Monochrome photobooth frames meet drifting sakura blossoms in this animated collage. Watch how the moving petals soften the crisp grid of portraits.',
   'art-sundial':
-    'The crescent and gnomon rise above the reflecting pool, where their shadows can shift with the light. Imagine the sculpture marking time across the courtyard.',
+    'The shadows of the large sculpture shift with the light. Imagine the sculpture marking time across the courtyard.',
   'glass-bonsai':
     'The Bagel Lump invites a second look: a carved, fur-like surface surrounds a striking circular opening. Follow the amber rope light as it curves behind the unusual figure.',
   'art-cairn':
-    'These oversized frogs are both figures and seats. Their smooth backs and tucked hind legs turn a playful animal form into part of the courtyard landscape.',
+    'The smooth backs and tucked hind legs turn a playful animal into part of the courtyard landscape.',
   'paint-courtyard-w':
     'Fairy lights and evergreens surround a crouching portrait beside a Santa-hatted Minion. The flash freezes a lively holiday scene in the winter garden.',
   'paint-courtyard-e':
-    'In this companion view, striped gloves and glowing lights frame a second encounter with the holiday Minion. Compare its leaning pose with the portrait across the loggia.',
+    'In this companion view, glowing lights frame a second encounter with the holiday Minion.',
   'art-chessboard':
     'Descend into the game court and take in the scale of the marble-and-basalt board. The monumental setting turns a familiar game into a place to explore.',
 };
