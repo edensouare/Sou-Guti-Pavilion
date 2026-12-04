@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ArtifactVariant, ExhibitItem } from '../types/museum';
+import { assetUrl } from '../utils/assets';
 import {
   createBagelLumpFurBumpTexture,
   createBagelLumpFurTexture,
@@ -33,7 +34,7 @@ export interface SharedModelAssets {
   isSoftwareGl: boolean;
 }
 
-const XENOMORPH_GLB_URL = '/assets/vault/alien_vs_predator_2004_-_alien_drone_model.glb';
+const XENOMORPH_GLB_URL = assetUrl('/assets/vault/alien_vs_predator_2004_-_alien_drone_model.glb');
 let xenomorphTemplatePromise: Promise<THREE.Group> | null = null;
 
 function prepareLoadedGltfMaterials(root: THREE.Object3D, maxAnisotropy: number, envMapIntensity = 0.85) {
@@ -86,9 +87,9 @@ function loadXenomorphDroneTemplate(maxAnisotropy: number): Promise<THREE.Group>
   return xenomorphTemplatePromise;
 }
 
-const ORCHID_GLB_URL = '/assets/garden/orchid.glb';
-const PEACE_LILIES_GLB_URL = '/assets/garden/peace_lilies_spathiphyllum.glb';
-const PLANT_PACK_GLB_URL = '/assets/garden/plant_pack.glb';
+const ORCHID_GLB_URL = assetUrl('/assets/garden/orchid.glb');
+const PEACE_LILIES_GLB_URL = assetUrl('/assets/garden/peace_lilies_spathiphyllum.glb');
+const PLANT_PACK_GLB_URL = assetUrl('/assets/garden/plant_pack.glb');
 
 export type GardenBedSpecies =
   | 'orchid'
@@ -3157,7 +3158,7 @@ export function createArtifactModel(
       });
 
       const loader = new THREE.TextureLoader();
-      loader.load('/assets/images/IMG_1340_1a1d9369.JPG', (tex) => {
+      loader.load(assetUrl('/assets/images/IMG_1340_1a1d9369.JPG'), (tex) => {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = assets.maxAnisotropy;
         tex.needsUpdate = true;

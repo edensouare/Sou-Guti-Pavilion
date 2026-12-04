@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Home, Maximize2, X } from 'lucide-react';
 import guideImage from '../../IMG_7712.png';
 import { ExhibitItem, ROOMS } from '../types/museum';
+import { assetUrl } from '../utils/assets';
 
 interface GuidedTourOverlayProps {
   exhibits: ExhibitItem[];
@@ -188,7 +189,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
             className="group relative mb-4 block w-full overflow-hidden rounded-xl border border-white/15 bg-stone-900 text-left focus:outline-none focus:ring-2 focus:ring-amber-300"
           >
             <img
-              src={artworkImage}
+              src={artworkImage ? assetUrl(artworkImage) : undefined}
               alt={currentExhibit.title}
               className="h-36 w-full object-cover sm:h-48"
             />
@@ -316,7 +317,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
             </div>
             <div className="flex max-h-[calc(92vh-3.5rem)] items-center justify-center overflow-auto bg-stone-950 p-2">
               <img
-                src={artworkImage}
+                src={artworkImage ? assetUrl(artworkImage) : undefined}
                 alt={currentExhibit.title}
                 className="max-h-[calc(92vh-4.5rem)] max-w-full rounded-lg object-contain"
               />

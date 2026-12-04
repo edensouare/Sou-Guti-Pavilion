@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assetUrl } from '../utils/assets';
 
 function configureColorTexture(
   canvas: HTMLCanvasElement,
@@ -1916,7 +1917,7 @@ export function loadCustomImageTexture(
       resolve(tex);
     };
     img.onerror = (err) => reject(err);
-    img.src = galleryPreviews[imageUrl] ?? imageUrl;
+    img.src = assetUrl(galleryPreviews[imageUrl] ?? imageUrl);
   });
 }
 

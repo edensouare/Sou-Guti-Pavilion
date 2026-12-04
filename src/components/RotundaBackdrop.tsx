@@ -1,7 +1,9 @@
+import { assetUrl } from '../utils/assets';
+
 export function RotundaBackdrop() {
   return (
     <img
-      src="/assets/rotunda/landing-background.png"
+      src={assetUrl('/assets/rotunda/landing-background.png')}
       alt=""
       aria-hidden="true"
       fetchPriority="high"

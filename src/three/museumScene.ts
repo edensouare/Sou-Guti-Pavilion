@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { assetUrl } from '../utils/assets';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
   ArtifactVariant,
@@ -1808,7 +1809,7 @@ export function buildMuseumWorld(
     if (!rt || !trimmed) return;
     const isListeningThis = activeHeadphoneExhibitId === exhibitId;
     rt.videoEl.pause();
-    rt.videoEl.src = trimmed;
+    rt.videoEl.src = assetUrl(trimmed);
     rt.videoEl.loop = rt.status.loop;
     rt.videoEl.muted = !isListeningThis;
     rt.videoEl.volume = rt.userVolume;

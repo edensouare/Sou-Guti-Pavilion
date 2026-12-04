@@ -4,6 +4,7 @@ import { MuseumHUD } from './components/MuseumHUD';
 import { LandingPage } from './components/LandingPage';
 import { GuidedTourOverlay } from './components/GuidedTourOverlay';
 import { RotundaBackdrop } from './components/RotundaBackdrop';
+import { assetUrl } from './utils/assets';
 import {
   ArtifactVariant,
   ExhibitItem,
@@ -419,12 +420,12 @@ export default function App() {
             artifactVariant: variant,
             isPlaceholder: false,
             referenceImageUrl: isChess
-              ? '/assets/images/IMG_2795_e95a36e2.jpeg'
+              ? assetUrl('/assets/images/IMG_2795_e95a36e2.jpeg')
               : variant === 'xenomorph'
               ? undefined
               : item.referenceImageUrl,
             referenceImageRightUrl: isChess
-              ? '/assets/images/DSCF9297_84920fec.JPG'
+              ? assetUrl('/assets/images/DSCF9297_84920fec.JPG')
               : variant === 'xenomorph'
               ? undefined
               : item.referenceImageRightUrl,
@@ -591,7 +592,7 @@ export default function App() {
         <>
           {showCathedralLoadingBackdrop && (
             <img
-              src="/assets/rotunda/cathedral-loading.png"
+              src={assetUrl('/assets/rotunda/cathedral-loading.png')}
               alt=""
               aria-hidden="true"
               fetchPriority="high"

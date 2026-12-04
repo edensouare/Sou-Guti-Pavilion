@@ -23,6 +23,7 @@ import {
   RoomId,
   ROOMS,
 } from '../types/museum';
+import { assetUrl } from '../utils/assets';
 
 interface MuseumHUDProps {
   activeRoom: RoomId;
@@ -199,7 +200,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
   const normalizeRefUrl = (url?: string) => {
     if (!url) return undefined;
-    return url.replace('/assets/aistudio/', '/assets/images/');
+    return assetUrl(url.replace('/assets/aistudio/', '/assets/images/'));
   };
 
   const rawLeft =

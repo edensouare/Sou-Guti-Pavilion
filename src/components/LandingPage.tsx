@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import guideImage from '../../IMG_7712.png';
 import { RoomId, ROOMS } from '../types/museum';
 import { RotundaBackdrop } from './RotundaBackdrop';
+import { assetUrl } from '../utils/assets';
 
 interface LandingPageProps {
   onSelectMode: (mode: 'free_roam' | 'guided_walkthrough' | 'artifact_catalog') => void;
@@ -18,17 +19,17 @@ const highlights = [
   {
     title: 'Golden Hour Courtyard Portrait',
     subtitle: 'Archival Photograph · South Rotunda Wall',
-    image: '/assets/rotunda/paint-rotunda-s.jpg',
+    image: assetUrl('/assets/rotunda/paint-rotunda-s.jpg'),
   },
   {
     title: 'Subterranean Cavern Portrait',
     subtitle: 'Archival Photograph · East Salon North',
-    image: '/assets/crimson/paint-east-n.jpg',
+    image: assetUrl('/assets/crimson/paint-east-n.jpg'),
   },
   {
     title: 'Autumn Bench beside Blue Clothed Bear',
     subtitle: 'Contemporary Photograph · West Vault',
-    image: '/assets/aistudio/DSCF9289_66e74c13.JPG',
+    image: assetUrl('/assets/aistudio/DSCF9289_66e74c13.JPG'),
     objectPosition: 'center 30%',
   },
 ];
@@ -42,12 +43,12 @@ const exploreOptions = [
   {
     label: 'Visit an artifact',
     mode: 'artifact_catalog' as const,
-    image: '/assets/vault/paint-giger.jpg',
+    image: assetUrl('/assets/vault/paint-giger.jpg'),
   },
   {
     label: 'Free roam',
     mode: 'free_roam' as const,
-    image: '/assets/cloister/paint-courtyard-e.jpg',
+    image: assetUrl('/assets/cloister/paint-courtyard-e.jpg'),
   },
 ];
 
