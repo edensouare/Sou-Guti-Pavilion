@@ -171,7 +171,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Illuminated cantera sandstone architectural scale model, gilt-bronze finials & stone base',
     dimensions: '104 × 92 × 103 cm',
     description:
-      'Architectural scale model of the Catedral de la Asunción de María Santísima (Cathedral of the Assumption of Our Lady) in Guadalajara, Jalisco, capturing its Renaissance portals, semicircular arched pediment, ribbed crossing dome, and twin golden-lit Neo-Gothic pyramidal spires against the beautiful night sky.',
+      'Architectural scale model of the Catedral de la Asunción de María Santísima (Cathedral of the Assumption of Our Lady) in Guadalajara, Jalisco, Mexico, capturing its Spanish Renaissance style, semicircular arched pediment, ribbed crossing dome, and twin golden-lit Neo-Gothic towers against the beautiful night sky.',
     isPlaceholder: false,
     position: [0, 0, 0],
     rotationY: 0.42,
@@ -193,7 +193,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Sculpted pearlescent resin, veined Phalaenopsis orchid blossoms, optical glass case',
     dimensions: '108 × 88 × 86 cm',
     description:
-      'A sculpted pink orchid mantis (Hymenopus coronatus) poised with raised spiny raptorial forelegs inside a luminous sanctuary of giant pink orchids in an airtight glass vitrine.',
+      'A sculpted pink orchid mantis (Hymenopus coronatus) poised with raised spiny forelegs inside a luminous sanctuary of giant pink orchids in an airtight glass vitrine.',
     isPlaceholder: false,
     position: [-4.0, 0, 3.6],
     rotationY: 2.28,
@@ -215,7 +215,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Polychrome sculpted plush-finish resin, painted felt & ceramic glaze inside glass vitrine',
     dimensions: '62 × 48 × 42 cm',
     description:
-      'A cheerful scarlet strawberry figurine topped with a tall green stem hat and white shoulder blossoms, featuring yellow teardrop seeds, wide green-irised eyes, a bright smile, and dual green peace-sign hands.',
+      'A cheerful scarlet strawberry figurine topped with a tall green stem and white shoulder blossoms, featuring yellow teardrop seeds, wide green-irised eyes, a bright smile, and green peace-sign hands.',
     isPlaceholder: false,
     position: [4.0, 0, 3.6],
     rotationY: -2.36,
@@ -281,7 +281,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Chromogenic archival print in walnut gallery frame',
     dimensions: '208 × 156 cm',
     description:
-      'Pavilion portrait posing beside the Rivercrest Orchard Strawberry Festival mascot with peace signs beneath the timber rafters and bakery sign.',
+      'Pavilion portrait posing beside the Rivercrest Orchard Strawberry Festival mascot with peace signs.',
     isPlaceholder: false,
     position: [4.2, 2.6, 6.84],
     rotationY: Math.PI,
@@ -303,7 +303,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Color photograph in bronze gallery frame',
     dimensions: '192 × 144 cm',
     description:
-      'Thrift store selfie wearing an oversized orange Pochita plush hat, black open-weave knit over a striped cami, red beaded necklaces, and a red rosary cross.',
+      'Thrift store selfie while wearing an oversized Pochita hat.',
     isPlaceholder: false,
     position: [-6.83, 2.6, 4.15],
     rotationY: Math.PI / 2,
@@ -350,7 +350,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Painted wood and fabric on matte basalt plinth',
     dimensions: '78 × 54 × 104 cm',
     description:
-      'Articulated half-figure sculpture crafted in painted wood, plaid fabric ribbons, white ribbed sock, and black patent Mary Jane shoe by Hans Bellmer. Part of the Rachel and Jean-Pierre Lehmann Collection.',
+      'Half-figure sculpture crafted in painted wood, plaid fabric ribbons, white ribbed sock, and black patent Mary Jane shoe by Hans Bellmer. Part of the Rachel and Jean-Pierre Lehmann Collection.',
     isPlaceholder: false,
     position: [10.4, 0, -3.6],
     rotationY: 0.48,
@@ -412,14 +412,14 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     roomId: 'east_salon',
     kind: 'painting',
     accessionNumber: 'VP-204',
-    title: 'Michael Chen & Hirohiko Araki & Eden Souare',
+    title: 'Eden Souare, JoBro',
     artist: 'Michael Chen',
     originLocation: 'Illustration on Paper · East Salon South',
     year: 'Contemporary Drawing · December 2025',
     medium: 'Ink, fineliner, and watercolor wash in bronze gallery frame',
     dimensions: '230 × 174 cm',
     description:
-      'Hand-drawn portrait in a charcoal zip hoodie, light denim, and raised sunglasses resting in locs.',
+      'Hand-drawn portrait of Eden in a charcoal zip hoodie, light denim, and raised sunglasses resting in locs.',
     isPlaceholder: false,
     position: [14.0, 2.6, 6.84],
     rotationY: Math.PI,
@@ -463,7 +463,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Instant color film photograph in walnut gallery frame',
     dimensions: '220 × 138 cm',
     description:
-      'Instant Polaroid print of an embrace on a white rooftop terrace beneath cloudy skies, with a distant stone spire and palm fronds on the horizon.',
+      'Instant Polaroid print of an embrace on a white rooftop terrace beneath cloudy skies.',
     isPlaceholder: false,
     position: [20.84, 2.55, 3.4],
     rotationY: -Math.PI / 2,
@@ -485,7 +485,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Color photograph in ebony gallery frame',
     dimensions: '192 × 144 cm',
     description:
-      'Full-length mirror portrait outdoors beside a wrought-iron railing and potted greenery, framed within a vintage ornate silver-and-black carved mirror border.',
+      'Full-length portrait outdoors, framed within a vintage ornate silver-and-black carved mirror.',
     isPlaceholder: false,
     position: [9.7, 2.55, -6.84],
     rotationY: 0,
@@ -507,7 +507,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Color flash photograph in ebony gallery frame',
     dimensions: '192 × 144 cm',
     description:
-      'Close nighttime flash selfie taken in an illuminated parking lot, framed in matching collars.',
+      'Nighttime flash selfie taken in an illuminated parking lot, with subjects in matching collars.',
     isPlaceholder: false,
     position: [18.3, 2.55, -6.84],
     rotationY: 0,
@@ -529,7 +529,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Color photograph in bronze gallery frame',
     dimensions: '192 × 144 cm',
     description:
-      'Intimate high-angle indoor portrait in a black leather jacket and knitwear against warm pale plaster walls.',
+      'High-angle indoor portrait against warm pale plaster walls.',
     isPlaceholder: false,
     position: [10.2, 2.55, 6.84],
     rotationY: Math.PI,
@@ -575,7 +575,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Full-scale sculpted obsidian & dark metallic composite on matte basalt plinth',
     dimensions: '215 × 100 × 295 cm',
     description:
-      'Monumental open-air standing Xenomorph Drone sculpture displayed without glass vitrine encasement, featuring an elongated ribbed cranium, inner pharyngeal jaw, skeletal dorsal spine and ribcage, clawed biomechanical limbs, and an extended sweeping vertebrate tail.',
+      'Monumental open-air standing Xenomorph sculpture displayed without glass vitrine encasement, featuring an elongated ribbed cranium, inner pharyngeal jaw, skeletal dorsal spine and ribcage, clawed biomechanical limbs, and an extended sweeping vertebrate tail.',
     isPlaceholder: false,
     position: [-18.0, 0, -3.6],
     rotationY: 0.88,
@@ -685,7 +685,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Color flash photograph in ebony gallery frame',
     dimensions: '192 × 144 cm',
     description:
-      'Candid indoor selfie wearing sheet face masks side by side, featuring a Kuromi headband and bold graphic EVOLLLL red tee.',
+      'Candid indoor selfie wearing sheet face masks side by side.',
     isPlaceholder: false,
     position: [-7.17, 2.55, -4.45],
     rotationY: -Math.PI / 2,
@@ -707,7 +707,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Color night photograph in bronze gallery frame',
     dimensions: '192 × 144 cm',
     description:
-      'Instant Polaroid portrait resting beside a green alien-pig miniature figure inside a car parked beneath gas station floodlights.',
+      'Instant Polaroid portrait resting beside a green alien-pig miniature figure inside a car parked beneath gas station lights.',
     isPlaceholder: false,
     position: [-7.17, 2.55, 4.45],
     rotationY: -Math.PI / 2,
@@ -751,7 +751,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Digital print in walnut gallery easel frame',
     dimensions: '132 × 176 cm',
     description:
-      'Sunlit outdoor portrait seated on a low moss-weathered garden bench beside a painted blue-clothed bear figure surrounded by crisp oak leaves beneath a wide tree trunk, presented on a freestanding walnut and basalt gallery easel.',
+      'Sunlit outdoor portrait seated on a low moss-weathered garden bench beside a bear figure surrounded by crisp oak leaves beneath a wide tree trunk, presented on a freestanding walnut and basalt gallery easel.',
     isPlaceholder: false,
     position: [-14.2, 1.42, -4.6],
     rotationY: 0.48,
@@ -796,7 +796,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: '9:16 Vertical video display with wall-mounted wired listening headphones',
     dimensions: '240 × 135 cm (9:16)',
     description:
-      'Repeating lakeside twilight video framed in cobalt ornament on the left bay of the rear gallery wall. Click the wired headphones beside the frame to listen privately.',
+      'Lakeside video framed in cobalt ornament on the left bay of the rear gallery wall. Click the wired headphones beside the frame to listen privately.',
     isPlaceholder: false,
     position: [30.6, 1.84, -2.05],
     rotationY: -Math.PI / 2,
@@ -816,7 +816,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: '9:16 Vertical video display with wall-mounted wired listening headphones',
     dimensions: '240 × 135 cm (9:16)',
     description:
-      'Eight-panel monochrome photobooth collage animated with drifting sakura blossoms on the right bay of the rear gallery wall. Click the wired headphones beside the frame to listen privately.',
+      'Eight-panel monochrome photobooth collage animated with drifting sakura blossoms. Click the wired headphones beside the frame to listen privately.',
     isPlaceholder: false,
     position: [30.6, 1.84, 2.05],
     rotationY: -Math.PI / 2,
@@ -838,7 +838,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Weathered Corten steel, brushed brass & granite base',
     dimensions: '420 × 210 × 140 cm',
     description:
-      'Monumental outdoor sculpture rising from the courtyard reflecting pool, casting shifting shadows across the water.',
+      'Outdoor sculpture rising from the courtyard reflecting pool, casting shifting shadows across the water.',
     isPlaceholder: true,
     position: [0, 0, -16.5],
     rotationY: 0.3,
@@ -858,7 +858,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Hand-carved terracotta resin, warm amber rope light, concrete slab inside glass vitrine',
     dimensions: '88 × 68 × 56 cm',
     description:
-      'A fur-carved, bear-like clay sculpture whose round head frames a clean circular void where the face should be—flanked by hollowed eyes, cupped round ears, a smiling button snout below the opening, and a warm amber rope light curving behind its base.',
+      'A fur-carved, bear-like clay sculpture whose round head frames a clean circular void where the face should be, flanked by hollowed eyes, cupped round ears, a smiling button snout below the opening, and a warm amber rope light curving behind its base.',
     isPlaceholder: false,
     position: [-7.2, 0, -14.5],
     rotationY: 0.68,
@@ -902,7 +902,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Kiln-mounted nocturnal print in carved stone exterior frame',
     dimensions: '192 × 256 cm',
     description:
-      'Late-night flash portrait crouching beside a Santa-hatted holiday Minion lawn figure amid fairy lights and evergreens.',
+      'Late-night flash portrait crouching beside a Santa-hatted holiday Minion lawn figure amid Christmas lights and evergreens.',
     isPlaceholder: false,
     position: [-7.0, 2.5, -7.24],
     rotationY: Math.PI,
@@ -924,7 +924,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Kiln-mounted nocturnal print in carved stone exterior frame',
     dimensions: '192 × 256 cm',
     description:
-      'Companion night flash portrait leaning over the Santa-hatted Minion sculpture with glowing string lights and striped gloves.',
+      'Companion night flash portrait leaning over the Santa-hatted Minion sculpture with glowing Christmas lights.',
     isPlaceholder: false,
     position: [7.0, 2.5, -7.24],
     rotationY: Math.PI,
@@ -946,7 +946,7 @@ export const INITIAL_EXHIBITS: ExhibitItem[] = [
     medium: 'Carved ivory marble, honed obsidian basalt, sunken stone court',
     dimensions: '504 × 504 × 98 cm (pieces 50–84 cm)',
     description:
-      'Monumental sunken Gothic chess court set behind the Solstice Crescent & Gnomon Spire, accessed via 3-step stone corner staircases descending to a 5-meter marble and slate board at the bottom.',
+      'Monumental chess court set behind the Solstice Crescent & Gnomon Spire, accessed via stone corner staircases descending to a 5-meter marble and slate board at the bottom.',
     isPlaceholder: true,
     position: [0, -0.6, -24.4],
     rotationY: 0,
