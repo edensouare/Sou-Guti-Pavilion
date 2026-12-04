@@ -13,7 +13,7 @@ interface GuidedTourOverlayProps {
 
 const CURATOR_NARRATIONS: Record<string, string> = {
   'art-astrolabe':
-    'Look from the cathedral portals... up to the ribbed dome... and to the twin illuminated spires. During our trip to Guadalajara in January, Jay and I had dinner in Jalisco overlooking this historical piece of Guadalajaran architecture. I found it neccessary to bring this miniature rendition into the heart of the rotunda!',
+    'During our trip to Guadalajara in January, Jay and I had dinner in Jalisco overlooking this historical piece of Guadalajaran architecture. I found it neccessary to bring this miniature rendition into the heart of the rotunda!',
   'glass-amphora':
     'The orchid mantis almost disappears among the blossoms, turning camouflage into a form of display. Notice how the glass vitrine gives the orchid mantis it’s own small world full of one of Jay’s favorite plants.',
   'glass-orrery':
