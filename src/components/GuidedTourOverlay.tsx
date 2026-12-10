@@ -172,7 +172,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
 
       <section
         ref={detailsPanelRef}
-        className="pointer-events-auto museum-scroll absolute left-4 top-[4.5rem] max-h-[45dvh] w-[min(390px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/20 bg-stone-950/75 p-4 text-stone-100 shadow-2xl backdrop-blur-xl sm:bottom-auto sm:left-7 sm:top-1/2 sm:max-h-[min(72dvh,700px)] sm:-translate-y-1/2 sm:p-5"
+        className="tour-details pointer-events-auto museum-scroll absolute left-4 top-[4.5rem] max-h-[45dvh] w-[min(390px,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-white/20 bg-stone-950/75 p-4 text-stone-100 shadow-2xl backdrop-blur-xl sm:bottom-auto sm:left-7 sm:top-1/2 sm:max-h-[min(72dvh,700px)] sm:-translate-y-1/2 sm:p-5"
       >
         <div className="mb-3 flex items-center justify-between gap-3">
           <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-200">
@@ -188,7 +188,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
             type="button"
             onClick={() => setLightboxOpen(true)}
             aria-label={`Enlarge photo of ${currentExhibit.title}`}
-            className="group relative mb-4 block w-full overflow-hidden rounded-xl border border-white/15 bg-stone-900 text-left focus:outline-none focus:ring-2 focus:ring-amber-300"
+            className="tour-photo group relative mb-4 block w-full overflow-hidden rounded-xl border border-white/15 bg-stone-900 text-left focus:outline-none focus:ring-2 focus:ring-amber-300"
           >
             <img
               src={artworkImage ? assetUrl(artworkImage) : undefined}
@@ -221,7 +221,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
             {currentExhibit.year}
           </p>
         </div>
-        <p className="mt-3 text-xs leading-5 text-stone-200">
+        <p className="tour-description mt-3 text-xs leading-5 text-stone-200">
           {currentExhibit.description}
         </p>
         <p className="mt-3 border-t border-white/10 pt-3 text-[10px] leading-4 text-stone-400">
@@ -232,14 +232,14 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
       </section>
 
       <aside
-        className={`pointer-events-none absolute bottom-4 right-4 flex w-[min(calc(100vw-2rem),360px)] items-end sm:bottom-0 sm:right-0 ${
+        className={`tour-guide pointer-events-none absolute bottom-4 right-4 flex w-[min(calc(100vw-2rem),360px)] items-end sm:bottom-0 sm:right-0 ${
           currentRoom.id === 'media_room'
             ? 'sm:flex-col sm:gap-3'
             : 'sm:w-[min(60vw,640px)] sm:flex-row sm:justify-end sm:gap-2'
         }`}
       >
         <div
-          className={`pointer-events-auto w-full rounded-2xl border border-white/20 bg-stone-950/75 p-4 shadow-xl backdrop-blur-xl sm:w-[min(30vw,300px)] ${
+          className={`tour-speech pointer-events-auto w-full rounded-2xl border border-white/20 bg-stone-950/75 p-4 shadow-xl backdrop-blur-xl sm:w-[min(30vw,300px)] ${
             currentRoom.id === 'media_room'
               ? 'sm:translate-y-[50px]'
               : 'sm:mb-3 sm:shrink-0 sm:translate-x-[78px] sm:-translate-y-20'
@@ -283,7 +283,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
           </div>
         </div>
         <div
-          className={`hidden h-[min(46vh,360px)] w-[min(26vw,270px)] sm:block ${
+          className={`tour-portrait hidden h-[min(46vh,360px)] w-[min(26vw,270px)] sm:block ${
             currentRoom.id === 'media_room' ? '' : 'shrink-0'
           }`}
         >

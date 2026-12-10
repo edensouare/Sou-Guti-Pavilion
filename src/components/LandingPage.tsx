@@ -92,10 +92,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               style={{ objectPosition: feature.objectPosition }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/20" />
-            <span className="absolute left-3 top-3 rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-stone-100 backdrop-blur-md">
+            <span className="featured-badge absolute left-3 top-3 rounded-full border border-white/20 bg-black/35 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-stone-100 backdrop-blur-md">
               Curator’s pick
             </span>
-            <div className="absolute inset-x-0 bottom-0 p-4">
+            <div className="featured-caption absolute inset-x-0 bottom-0 p-4">
               <h1 className="font-display text-xl font-semibold leading-tight text-white sm:text-2xl">
                 {feature.title}
               </h1>
@@ -190,8 +190,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        <aside className="pointer-events-none absolute bottom-0 right-[2vw] hidden h-[min(56vh,480px)] w-[min(31vw,350px)] flex-col items-center justify-end md:flex">
-          <div className="pointer-events-auto absolute bottom-[58%] right-[18%] z-0 w-[min(34vw,340px)] rounded-2xl border border-white/25 bg-stone-800/75 p-4 shadow-2xl backdrop-blur-xl">
+        <aside className="landing-guide pointer-events-none absolute bottom-0 right-[2vw] hidden h-[min(56vh,480px)] w-[min(31vw,350px)] flex-col items-center justify-end md:flex">
+          <div className="guide-speech pointer-events-auto absolute bottom-[58%] right-[18%] z-0 w-[min(34vw,340px)] rounded-2xl border border-white/25 bg-stone-800/75 p-4 shadow-2xl backdrop-blur-xl">
             <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/80">
               Welcome to the pavilion
             </div>
@@ -218,7 +218,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <div className="pointer-events-none relative z-10 h-full w-full">
+          <div className="guide-portrait pointer-events-none relative z-10 h-full w-full">
             <img
               src={guideImage}
               alt="Your Souare-Gutierrez Pavilion tour guide"

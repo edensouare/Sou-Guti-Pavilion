@@ -385,7 +385,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       {/* Selected Exhibit Curatorial Inspector & Placeholder Customizer (Right Side) */}
       {selectedExhibit && (
         <aside
-          className={`pointer-events-auto fixed top-20 right-4 sm:right-5 bottom-28 ${
+          className={`exhibit-inspector pointer-events-auto fixed top-20 right-4 sm:right-5 bottom-28 ${
             refImageLeft && refImageRight
               ? 'w-[min(540px,calc(100vw-2rem))]'
               : refImageLeft || refImageRight
@@ -430,11 +430,14 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto museum-scroll p-4 space-y-4">
+          <div key={selectedExhibit.id} className="inspector-content flex-1 overflow-y-auto museum-scroll p-4 space-y-4">
             <div>
               <h2 className="font-display text-2xl font-semibold text-stone-50 leading-tight">
                 {selectedExhibit.title}
               </h2>
+              <p className="inspector-description mt-2 text-sm text-stone-300 leading-relaxed">
+                {selectedExhibit.description}
+              </p>
               <div className="mt-2 space-y-1 text-xs text-stone-400">
                 {selectedExhibit.artist && (
                   <p>
@@ -491,10 +494,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 </select>
               </div>
             )}
-
-            <p className="text-sm text-stone-300 leading-relaxed">
-              {selectedExhibit.description}
-            </p>
 
                 {/* Archival Reference Images */}
                 {(refImageLeft || refImageRight) && (

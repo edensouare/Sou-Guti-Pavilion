@@ -395,6 +395,9 @@ export default function App() {
     (id: string | null) => {
       setSelectedExhibitId(id);
       if (!id) return;
+      if (window.matchMedia('(orientation: landscape) and (pointer: coarse)').matches) {
+        setHudCollapsed(true);
+      }
       const target = exhibits.find((e) => e.id === id);
       if (target) {
         viewportRef.current?.focusExhibit(target);

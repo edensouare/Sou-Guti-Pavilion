@@ -337,40 +337,191 @@
     translate: none;
     transform: none;
   }
-  .pavilion-landing main > aside {
-    display: flex;
-    right: var(--edge-right);
+  /* The guide and her speech occupy separate rows, including on short phones. */
+  .pavilion-landing main > .landing-guide {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 4px;
+    align-items: stretch;
+    justify-items: center;
+    justify-content: stretch;
+    top: calc(var(--edge-top) + 54px);
     bottom: var(--edge-bottom);
-    width: 24vw;
-    height: 54dvh;
+    right: var(--edge-right);
+    width: min(25vw, 235px);
+    height: auto;
   }
-  .pavilion-landing main > aside > div:first-child {
-    display: block;
-    z-index: 30;
-    top: 0;
-    right: 0;
-    bottom: auto;
-    width: min(100%, 150px);
-    max-height: 40%;
-    padding: 6px;
-    overflow: hidden;
-    border-radius: 8px;
+  .landing-guide .guide-speech {
+    position: static;
+    width: fit-content;
+    max-width: min(100%, 182px);
+    max-height: min(40dvh, 10rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 7px 10px;
+    border-radius: 12px;
+    background: rgb(30 27 25 / .94);
   }
-  .pavilion-landing main > aside > div:first-child > div:first-child {
-    display: none;
+  .guide-speech > div:first-child { display: none; }
+  .landing-guide .guide-speech p {
+    display: inline;
+    font-size: clamp(12px, 1.55vw, 14px);
+    line-height: 1.4;
   }
-  .pavilion-landing main > aside > div:first-child p {
-    font-size: 8px;
-    line-height: 1.25;
+  .guide-speech > div:last-child {
+    display: inline-flex;
+    vertical-align: middle;
+    gap: 3px;
+    margin: 0 0 0 5px;
   }
-  .pavilion-landing main > aside > div:nth-child(2) {
-    height: 100%;
-    padding-top: 12%;
+  .guide-speech button { min-width: 32px; min-height: 28px; }
+  .guide-portrait {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+    width: 100%;
+    max-height: 320px;
+    align-self: end;
   }
-  .featured-work { grid-area: feature; height: clamp(110px, 35dvh, 240px); }
+  .guide-portrait img {
+    position: static;
+    min-height: 0;
+    object-fit: cover;
+    object-position: 55% top;
+  }
+  .guide-portrait > div { position: static; padding: 2px 4px; text-align: center; }
+  .guide-portrait p { font-size: clamp(14px, 2vw, 20px); }
+
+  .featured-work {
+    grid-area: feature;
+    display: grid;
+    align-content: space-between;
+    gap: 8px;
+    height: auto;
+    min-height: clamp(115px, 34dvh, 220px);
+    isolation: isolate;
+    padding: 9px 10px;
+  }
+  .featured-work > img,
+  .featured-work > .bg-gradient-to-t {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .featured-work > img { z-index: -2; }
+  .featured-work .featured-badge {
+    position: static;
+    justify-self: start;
+    padding: 3px 7px;
+    font-size: 9px;
+  }
+  .featured-work .featured-caption { position: static; padding: 0; }
+  .featured-caption h1 { font-size: clamp(15px, 2vw, 23px); line-height: 1.12; }
+  .featured-caption p { font-size: clamp(10px, 1.3vw, 12px); line-height: 1.35; }
   .featured-choices { grid-area: thumbs; margin: 0; min-width: 0; }
   .mode-label { grid-area: label; margin: 0; align-self: end; }
   .entry-modes { grid-area: modes; align-self: center; }
   .gallery-shortcuts { grid-area: galleries; min-width: 0; margin: 0; }
   .pavilion-landing main > section button { min-height: 44px; }
+
+  /* Keep the center of the gallery visible while either panel is open. */
+  .pavilion-tour > .tour-details,
+  .pavilion-hud > .exhibit-inspector {
+    top: calc(var(--edge-top) + 58px);
+    width: clamp(204px, 34vw, 365px);
+    max-width: calc(100vw - var(--edge-left) - var(--edge-right));
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+  }
+  .pavilion-tour > .tour-details {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    left: var(--edge-left);
+    max-height: min(70dvh, calc(100dvh - 70px - var(--edge-top) - var(--edge-bottom)));
+    padding: clamp(10px, 1.45vw, 16px);
+    --tw-translate-y: 0px;
+  }
+  .tour-details > * { flex: none; margin: 0; }
+  .tour-details h1 { font-size: clamp(17px, 2.25vw, 24px); line-height: 1.15; }
+  .tour-details > :first-child, .tour-details h1, .tour-details .tour-description { order: -1; }
+  .tour-details .tour-photo { order: 1; }
+  .tour-photo img { height: clamp(64px, 23dvh, 132px); }
+  .tour-description, .exhibit-inspector .inspector-description {
+    font-size: clamp(13px, 1.55vw, 15px);
+    line-height: 1.45;
+  }
+  .pavilion-hud > .exhibit-inspector {
+    bottom: auto;
+    right: var(--edge-right);
+    max-height: min(72dvh, calc(100dvh - 118px - var(--edge-top) - var(--edge-bottom)));
+  }
+  .exhibit-inspector > div:first-child { flex: none; padding: 2px 7px; }
+  .exhibit-inspector > div:first-child button { min-height: 44px; }
+  .exhibit-inspector .inspector-content { flex: 0 1 auto; min-height: 0; padding: 10px 13px; }
+  .inspector-content h2 { font-size: clamp(17px, 2.25vw, 24px); line-height: 1.15; }
+
+  /* Narration scrolls independently; the portrait and navigation stay in place. */
+  .pavilion-tour > .tour-guide {
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(56px, 9vw, 92px);
+    grid-template-rows: minmax(0, auto) auto;
+    align-items: stretch;
+    gap: 4px 8px;
+    width: clamp(205px, 36vw, 380px);
+    padding: 8px;
+    border: 1px solid rgb(255 255 255 / .22);
+    border-radius: 14px;
+    background: rgb(23 21 19 / .93);
+  }
+  .pavilion-tour .tour-guide > .tour-speech { display: contents; }
+  .tour-speech > p {
+    grid-column: 1;
+    margin: 0;
+    max-height: clamp(78px, 28dvh, 150px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    pointer-events: auto;
+    font-size: clamp(12px, 1.55vw, 15px);
+    line-height: 1.4;
+  }
+  .tour-speech > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 0;
+    padding-top: 3px;
+    pointer-events: auto;
+  }
+  .tour-speech button { min-height: 44px; }
+  .pavilion-tour .tour-guide > .tour-portrait {
+    display: block;
+    grid-area: 1 / 2;
+    align-self: end;
+    width: 100%;
+    height: clamp(78px, 24dvh, 132px);
+    overflow: hidden;
+  }
+  .tour-portrait img { object-fit: cover; object-position: 55% top; }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (max-width: 760px) {
+  .entry-modes { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pavilion-landing .entry-modes button {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: center;
+    height: auto;
+    min-height: 44px;
+  }
+  .entry-modes button > img {
+    position: static;
+    width: 40px;
+    height: 44px;
+    object-fit: cover;
+    --tw-translate-x: 0px;
+  }
+  .entry-modes button > div:last-child { padding: 4px 6px; }
+  .entry-modes button span:first-child { overflow: visible; white-space: normal; }
 }
