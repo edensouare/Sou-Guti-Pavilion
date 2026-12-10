@@ -133,7 +133,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-40">
+    <div className="pavilion-tour pointer-events-none fixed inset-0 z-40">
       <header className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-between border-b border-white/10 bg-stone-950/55 px-4 py-3 text-stone-100 backdrop-blur-md sm:px-7">
         <div className="flex items-center gap-3">
           <div>
@@ -151,6 +151,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
+            aria-label="Home"
             onClick={onReturnToLanding}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-stone-200 transition hover:bg-white/10"
           >
@@ -159,6 +160,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
           </button>
           <button
             type="button"
+            aria-label="Free roam"
             onClick={onExitTour}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-stone-200 transition hover:bg-white/10"
           >

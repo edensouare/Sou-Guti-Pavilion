@@ -48,3 +48,329 @@
 .museum-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(168, 162, 158, 0.55);
 }
+
+:root {
+  --edge-top: max(10px, env(safe-area-inset-top));
+  --edge-bottom: max(10px, env(safe-area-inset-bottom));
+  --edge-left: max(10px, env(safe-area-inset-left));
+  --edge-right: max(10px, env(safe-area-inset-right));
+}
+.walk-pad { display: none; }
+
+@media (any-pointer: coarse), (max-width: 640px) {
+  .walk-pad {
+    position: absolute;
+    bottom: var(--edge-bottom);
+    left: var(--edge-left);
+    display: grid;
+    grid-template-columns: repeat(3, 46px);
+    grid-template-areas: ". forward ." "left back right";
+    gap: 4px;
+    justify-items: center;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .walk-pad button {
+    pointer-events: auto;
+    display: grid;
+    place-items: center;
+    width: 46px;
+    height: 46px;
+    border: 1px solid #a19480;
+    border-radius: 12px;
+    color: #f6eddb;
+    background: rgb(25 23 21 / .88);
+    touch-action: none;
+  }
+  .walk-pad button[data-held], .walk-pad button:active {
+    color: #201e18;
+    background: #e9d9b3;
+  }
+  .walk-pad [data-direction="forward"] { grid-area: forward; }
+  .walk-pad [data-direction="back"] { grid-area: back; }
+  .walk-pad [data-direction="left"] { grid-area: left; }
+  .walk-pad [data-direction="right"] { grid-area: right; }
+  .keyboard-hint { display: none; }
+  .gallery-dock {
+    position: absolute;
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    padding: 0;
+    align-items: end;
+  }
+  .gallery-dock > div:last-child { align-items: end; }
+  .gallery-dock button, .gallery-dock select { min-height: 44px; }
+  .gallery-dock nav {
+    position: absolute;
+    right: 0;
+    bottom: 50px;
+    width: min(360px, calc(100vw - var(--edge-left) - var(--edge-right)));
+    max-height: calc(100dvh - 150px - var(--edge-top) - var(--edge-bottom));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .pavilion-hud:has(.walk-pad) .gallery-dock nav {
+    bottom: 140px;
+    max-height: calc(100dvh - 226px - var(--edge-top) - var(--edge-bottom));
+  }
+}
+@media (any-pointer: coarse) and (orientation: landscape) {
+  .gallery-dock nav { max-width: calc(100vw - 165px - var(--edge-left) - var(--edge-right)); }
+}
+
+@media (max-width: 767px), (max-height: 520px) {
+  .pavilion-landing header { padding: var(--edge-top) var(--edge-right) 0 var(--edge-left); }
+  .pavilion-landing header > div:first-child {
+    min-width: 0;
+    max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 52px);
+  }
+  .pavilion-landing header > div:first-child > span {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pavilion-landing main > section {
+    top: calc(var(--edge-top) + 54px);
+    left: var(--edge-left);
+    width: min(560px, calc(100% - var(--edge-left) - var(--edge-right)));
+    max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - 62px);
+    transform: none;
+    --tw-translate-x: 0px;
+    --tw-translate-y: 0px;
+    translate: none;
+    overscroll-behavior: contain;
+  }
+  .pavilion-landing main > aside { display: none; }
+  .pavilion-landing main > section button { min-height: 44px; }
+  .pavilion-landing main > section button span { white-space: normal; }
+  .pavilion-hud > header {
+    padding: var(--edge-top) var(--edge-right) 0 var(--edge-left);
+    gap: 5px;
+  }
+  .pavilion-hud > header > div { padding: 6px 10px; }
+  .pavilion-hud > header > div > div { flex-direction: column; align-items: start; gap: 0; }
+  .pavilion-hud > header > div > div > span { display: none; }
+  .pavilion-hud header h1 { font-size: 1rem; }
+  .pavilion-hud > aside {
+    top: calc(var(--edge-top) + 58px);
+    right: var(--edge-right);
+    bottom: calc(var(--edge-bottom) + 52px);
+    left: auto;
+    width: min(440px, calc(100% - var(--edge-left) - var(--edge-right)));
+  }
+  .pavilion-hud > aside button { min-height: 44px; }
+  .pavilion-hud[data-walkthrough="true"] { display: none; }
+  .pavilion-tour > header { padding: var(--edge-top) var(--edge-right) 6px var(--edge-left); }
+  .pavilion-tour > header button { min-height: 44px; min-width: 44px; }
+  .pavilion-tour > section {
+    left: var(--edge-left);
+    top: calc(var(--edge-top) + 60px);
+    max-height: 34dvh;
+    width: min(390px, calc(100vw - var(--edge-left) - var(--edge-right)));
+    --tw-translate-x: 0px;
+    --tw-translate-y: 0px;
+    translate: none;
+  }
+  .pavilion-tour > aside {
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    width: min(360px, calc(100vw - var(--edge-left) - var(--edge-right)));
+  }
+  .pavilion-tour > aside > div:first-child {
+    width: 100%;
+    max-height: 38dvh;
+    overflow-y: auto;
+    --tw-translate-x: 0px;
+    --tw-translate-y: 0px;
+    translate: none;
+    margin: 0;
+  }
+  .pavilion-tour > aside > div:nth-child(2) { display: none; }
+  .pavilion-tour > aside button { min-height: 44px; }
+}
+@media (max-width: 767px) and (orientation: portrait) {
+  .pavilion-landing main > section {
+    width: 58vw;
+  }
+  .pavilion-landing main > aside {
+    display: flex;
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    width: 36vw;
+    height: 58dvh;
+  }
+  .pavilion-landing main > aside > div:first-child {
+    display: block;
+    z-index: 30;
+    top: 0;
+    right: 0;
+    bottom: auto;
+    width: min(100%, 170px);
+    max-height: 42%;
+    padding: 7px;
+    overflow: hidden;
+    border-radius: 10px;
+  }
+  .pavilion-landing main > aside > div:first-child > div:first-child {
+    display: none;
+  }
+  .pavilion-landing main > aside > div:first-child p {
+    font-size: 8px;
+    line-height: 1.25;
+  }
+  .pavilion-landing main > aside > div:first-child > div:last-child {
+    margin-top: 4px;
+  }
+  .pavilion-landing main > aside > div:nth-child(2) {
+    height: 100%;
+    padding-top: 16%;
+  }
+  .pavilion-landing main > aside img {
+    object-position: center bottom;
+  }
+}
+
+@media (max-width: 640px) and (orientation: portrait) {
+  .pavilion-landing .featured-work {
+    height: clamp(132px, 23dvh, 190px);
+  }
+  .pavilion-landing .featured-work > span {
+    left: 8px;
+    top: 8px;
+    max-width: calc(100% - 16px);
+    padding: 4px 7px;
+    font-size: 8px;
+  }
+  .pavilion-landing .featured-work > div:last-child {
+    height: 52%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 7px 9px;
+  }
+  .pavilion-landing .featured-work h1 {
+    max-width: 100%;
+    max-height: 32px;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 1.05;
+  }
+  .pavilion-landing .featured-work p {
+    display: none;
+  }
+  .pavilion-landing .entry-modes > button {
+    height: 72px;
+  }
+  .pavilion-landing .featured-choices {
+    margin-top: 4px;
+  }
+  .pavilion-landing .mode-label {
+    margin-top: 8px;
+  }
+  .pavilion-landing .gallery-shortcuts {
+    margin-top: 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .pavilion-landing header {
+    gap: 4px;
+  }
+  .pavilion-landing header > div:first-child {
+    max-width: calc(100vw - var(--edge-left) - var(--edge-right) - 16px);
+  }
+  .pavilion-landing header button {
+    max-width: 44px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .pavilion-tour > section, .pavilion-tour > aside { width: 44vw; }
+  .pavilion-tour > section { max-height: calc(100dvh - 85px - var(--edge-top)); }
+  .pavilion-tour > aside > div:first-child { max-height: 58dvh; }
+}
+
+.rotate-screen {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem;
+  background: #151412;
+  color: #f6eddb;
+  text-align: center;
+}
+.rotate-screen p { max-width: 30ch; color: #d4cec4; }
+
+@media (max-width: 767px) and (orientation: portrait) and (max-height: 620px) {
+  .pavilion-landing main > aside {
+    height: 48dvh;
+  }
+}
+
+@media (orientation: landscape) and (pointer: coarse) {
+  .pavilion-landing main > section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "feature label"
+      "feature modes"
+      "thumbs galleries";
+    gap: 6px 14px;
+    align-content: start;
+    top: calc(var(--edge-top) + 54px);
+    left: var(--edge-left);
+    width: min(72vw, calc(100vw - var(--edge-left) - var(--edge-right) - 150px));
+    max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - 58px);
+    --tw-translate-x: 0px;
+    --tw-translate-y: 0px;
+    translate: none;
+    transform: none;
+  }
+  .pavilion-landing main > aside {
+    display: flex;
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    width: 24vw;
+    height: 54dvh;
+  }
+  .pavilion-landing main > aside > div:first-child {
+    display: block;
+    z-index: 30;
+    top: 0;
+    right: 0;
+    bottom: auto;
+    width: min(100%, 150px);
+    max-height: 40%;
+    padding: 6px;
+    overflow: hidden;
+    border-radius: 8px;
+  }
+  .pavilion-landing main > aside > div:first-child > div:first-child {
+    display: none;
+  }
+  .pavilion-landing main > aside > div:first-child p {
+    font-size: 8px;
+    line-height: 1.25;
+  }
+  .pavilion-landing main > aside > div:nth-child(2) {
+    height: 100%;
+    padding-top: 12%;
+  }
+  .featured-work { grid-area: feature; height: clamp(110px, 35dvh, 240px); }
+  .featured-choices { grid-area: thumbs; margin: 0; min-width: 0; }
+  .mode-label { grid-area: label; margin: 0; align-self: end; }
+  .entry-modes { grid-area: modes; align-self: center; }
+  .gallery-shortcuts { grid-area: galleries; min-width: 0; margin: 0; }
+  .pavilion-landing main > section button { min-height: 44px; }
+}

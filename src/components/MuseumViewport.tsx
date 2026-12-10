@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  type RefObject,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -17,6 +18,9 @@ import {
   ROOMS,
 } from '../types/museum';
 import { AABBCollider, buildMuseumWorld, MuseumWorld } from '../three/museumScene';
+
+import { uprightTouchScreen } from '../utils/mobileOrientation';
+import type { WalkInput } from './WalkPad';
 
 export interface MuseumViewportHandle {
   focusRoom: (roomId: RoomId) => void;
@@ -40,6 +44,7 @@ export interface MuseumViewportHandle {
 }
 
 interface MuseumViewportProps {
+  touchKeys: RefObject<WalkInput>;
   navigationMode: NavigationMode;
   balancedGlass: boolean;
   lightingPreset: LightingPreset;
@@ -141,6 +146,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
   function MuseumViewport(
     {
       navigationMode,
+      touchKeys,
       balancedGlass,
       lightingPreset,
       onReady,
@@ -435,6 +441,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         ) {
           return;
         }
+        if (uprightTouchScreen.matches) return;
         keys[e.code] = true;
         if (
           navModeRef.current === 'walk' &&
@@ -474,6 +481,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       }
 
       // Pointer interactions (hover raycast throttled + click-to-inspect + wired headphones + drag look)
+      let activePointer: number | null = null;
+      let canTap = false;
       let pointerDownX = 0;
       let pointerDownY = 0;
       let lastHoverCheck = 0;
@@ -516,7 +525,14 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         return null;
       };
 
-      const onPointerDown = (e: MouseEvent) => {
+      const onPointerDown = (e: PointerEvent) => {
+        if (activePointer !== null || e.button !== 0) {
+          canTap = false;
+          return;
+        }
+        activePointer = e.pointerId;
+        canTap = true;
+        if (navModeRef.current === 'walk') canvas.setPointerCapture(e.pointerId);
         pointerDownX = e.clientX;
         pointerDownY = e.clientY;
         if (navModeRef.current === 'walk') {
@@ -526,8 +542,10 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         }
       };
 
-      const onMouseMove = (e: MouseEvent) => {
-        if (navModeRef.current === 'walk' && walkStateRef.current.dragging) {
+      const onPointerMove = (e: PointerEvent) => {
+        const tracking = activePointer === e.pointerId;
+        if (tracking && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 6) canTap = false;
+        if (tracking && navModeRef.current === 'walk' && walkStateRef.current.dragging) {
           const dx = e.clientX - walkStateRef.current.lastX;
           const dy = e.clientY - walkStateRef.current.lastY;
           walkStateRef.current.lastX = e.clientX;
@@ -541,6 +559,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           );
         }
 
+        if (e.pointerType !== 'mouse') return;
         const now = performance.now();
         if (now - lastHoverCheck < 45) return;
         lastHoverCheck = now;
@@ -572,14 +591,14 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         }
       };
 
-      const onPointerUp = (e: MouseEvent) => {
-        if (navModeRef.current === 'walk') {
-          walkStateRef.current.dragging = false;
-        }
+      const onPointerUp = (e: PointerEvent) => {
+        if (activePointer !== e.pointerId) return;
+        activePointer = null;
+        walkStateRef.current.dragging = false;
 
         const dist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
         // Short click without significant drag: toggle headphone listening or inspect exhibit
-        if (dist <= 6 && e.target === canvas) {
+        if (canTap && dist <= 6 && e.target === canvas) {
           const target = pickVisibleTarget(e.clientX, e.clientY);
           if (target?.kind === 'headphone') {
             world.toggleHeadphones(target.id, camera.position.x, camera.position.z);
@@ -592,9 +611,29 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         }
       };
 
-      canvas.addEventListener('mousedown', onPointerDown);
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onPointerUp);
+      function resetInput() {
+        activePointer = null;
+        canTap = false;
+        walkStateRef.current.dragging = false;
+        touchKeys.current.held.clear();
+        touchKeys.current.taps.clear();
+        for (const code in keys) delete keys[code];
+      }
+      const cancelPointer = (e: PointerEvent) => {
+        if (activePointer !== e.pointerId) return;
+        activePointer = null;
+        canTap = false;
+        walkStateRef.current.dragging = false;
+      };
+      canvas.style.touchAction = 'none';
+      uprightTouchScreen.addEventListener('change', resetInput);
+      window.addEventListener('blur', resetInput);
+      document.addEventListener('visibilitychange', resetInput);
+      canvas.addEventListener('pointercancel', cancelPointer);
+      canvas.addEventListener('lostpointercapture', cancelPointer);
+      canvas.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
 
       const onContextLost = (e: Event) => {
         e.preventDefault();
@@ -649,6 +688,14 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       function tick() {
         if (disposed) return;
 
+        if (uprightTouchScreen.matches) {
+          world.setMediaNearby(false);
+          mediaInRange = false;
+          lastRoomCheck = -Infinity;
+          frameId = window.setTimeout(tick, 150);
+          return;
+        }
+
         const dt = Math.min(clock.getDelta(), 0.05);
         const elapsed = clock.elapsedTime;
 
@@ -675,10 +722,13 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           _right.set(1, 0, 0).applyAxisAngle(_upAxis, walkStateRef.current.yaw);
           _moveDelta.set(0, 0, 0);
 
-          if (keys['KeyW'] || keys['ArrowUp']) _moveDelta.add(_forward);
-          if (keys['KeyS'] || keys['ArrowDown']) _moveDelta.sub(_forward);
-          if (keys['KeyD'] || keys['ArrowRight']) _moveDelta.add(_right);
-          if (keys['KeyA'] || keys['ArrowLeft']) _moveDelta.sub(_right);
+          const { held, taps } = touchKeys.current;
+          if (keys['KeyW'] || keys['ArrowUp'] || held.has('forward') || taps.has('forward')) _moveDelta.add(_forward);
+          if (keys['KeyS'] || keys['ArrowDown'] || held.has('back') || taps.has('back')) _moveDelta.sub(_forward);
+          if (keys['KeyD'] || keys['ArrowRight'] || held.has('right') || taps.has('right')) _moveDelta.add(_right);
+          if (keys['KeyA'] || keys['ArrowLeft'] || held.has('left') || taps.has('left')) _moveDelta.sub(_right);
+
+          taps.clear();
 
           if (_moveDelta.lengthSq() > 0) {
             _moveDelta.normalize().multiplyScalar(4.2 * dt);
@@ -804,9 +854,15 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('resize', onResize);
-        window.removeEventListener('mousemove', onMouseMove);
-        canvas.removeEventListener('mousedown', onPointerDown);
-        window.removeEventListener('mouseup', onPointerUp);
+        window.removeEventListener('pointermove', onPointerMove);
+        canvas.removeEventListener('pointerdown', onPointerDown);
+        canvas.removeEventListener('pointercancel', cancelPointer);
+        canvas.removeEventListener('lostpointercapture', cancelPointer);
+        uprightTouchScreen.removeEventListener('change', resetInput);
+        window.removeEventListener('blur', resetInput);
+        document.removeEventListener('visibilitychange', resetInput);
+        resetInput();
+        window.removeEventListener('pointerup', onPointerUp);
         canvas.removeEventListener('webglcontextlost', onContextLost);
         canvas.removeEventListener('webglcontextrestored', onContextRestored);
         unsubscribeMedia();
@@ -819,7 +875,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
     }, []);
 
     return (
-      <div className="relative w-screen h-screen overflow-hidden bg-stone-950">
+      <div className="relative w-full h-full overflow-hidden bg-stone-950">
         <div ref={mountRef} className="w-full h-full" />
         {contextLost && (
           <div className="absolute inset-0 flex items-center justify-center bg-stone-950/90 text-stone-100 p-6 z-50">

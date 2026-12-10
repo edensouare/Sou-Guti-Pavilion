@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import guideImage from '../../IMG_7712.png';
 import { RoomId, ROOMS } from '../types/museum';
+import { InstallPavilion } from './InstallPavilion';
 import { RotundaBackdrop } from './RotundaBackdrop';
 import { assetUrl } from '../utils/assets';
 
@@ -19,17 +20,17 @@ const highlights = [
   {
     title: 'Golden Hour Courtyard Portrait',
     subtitle: 'Archival Photograph · South Rotunda Wall',
-    image: assetUrl('/assets/rotunda/paint-rotunda-s.jpg'),
+    image: assetUrl('/assets/gallery/rotunda-paint-rotunda-s.webp'),
   },
   {
     title: 'Subterranean Cavern Portrait',
     subtitle: 'Archival Photograph · East Salon North',
-    image: assetUrl('/assets/crimson/paint-east-n.jpg'),
+    image: assetUrl('/assets/gallery/crimson-paint-east-n.webp'),
   },
   {
     title: 'Autumn Bench beside Blue Clothed Bear',
     subtitle: 'Contemporary Photograph · West Vault',
-    image: assetUrl('/assets/aistudio/DSCF9289_66e74c13.JPG'),
+    image: assetUrl('/assets/gallery/aistudio-DSCF9289_66e74c13.webp'),
     objectPosition: 'center 30%',
   },
 ];
@@ -43,12 +44,12 @@ const exploreOptions = [
   {
     label: 'Visit an artifact',
     mode: 'artifact_catalog' as const,
-    image: assetUrl('/assets/vault/paint-giger.jpg'),
+    image: assetUrl('/assets/gallery/vault-paint-giger.webp'),
   },
   {
     label: 'Free roam',
     mode: 'free_roam' as const,
-    image: assetUrl('/assets/cloister/paint-courtyard-e.jpg'),
+    image: assetUrl('/assets/gallery/cloister-paint-courtyard-e.webp'),
   },
 ];
 
@@ -61,7 +62,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const feature = highlights[activeHighlight];
 
   return (
-    <div className="fixed inset-0 z-30 overflow-hidden bg-stone-950/30 text-white selection:bg-amber-900 selection:text-white">
+    <div className="pavilion-landing fixed inset-0 z-30 overflow-hidden bg-stone-950/30 text-white selection:bg-amber-900 selection:text-white">
       <RotundaBackdrop />
       <div
         className="pointer-events-none absolute inset-0 bg-stone-950/35"
@@ -78,11 +79,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             Souare-Gutierrez Pavilion
           </span>
         </div>
+        <InstallPavilion />
       </header>
 
       <main className="pointer-events-none absolute inset-0">
         <section className="pointer-events-auto museum-scroll absolute left-4 top-[52%] max-h-[calc(100dvh-92px)] w-[calc(100vw-2rem)] -translate-y-1/2 overflow-y-auto rounded-[18px] border border-white/45 bg-stone-500/45 p-3 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:left-[clamp(24px,15vw,190px)] sm:w-[min(44vw,560px)] sm:p-4">
-          <div className="relative h-[clamp(165px,31vh,245px)] overflow-hidden rounded-[14px] border border-white/25 bg-stone-900">
+          <div className="featured-work relative h-[clamp(165px,31vh,245px)] overflow-hidden rounded-[14px] border border-white/25 bg-stone-900">
             <img
               src={feature.image}
               alt={feature.title}
@@ -103,7 +105,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <div className="museum-scroll mt-2 flex gap-1.5 overflow-x-auto px-1 py-1">
+          <div className="featured-choices museum-scroll mt-2 flex gap-1.5 overflow-x-auto px-1 py-1">
             {highlights.map((highlight, index) => (
               <button
                 key={highlight.title}
@@ -139,10 +141,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
           </div>
 
-          <div className="mb-2 mt-3 px-1 text-[11px] font-semibold text-white/90">
+          <div className="mode-label mb-2 mt-3 px-1 text-[11px] font-semibold text-white/90">
             Choose one
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="entry-modes grid grid-cols-3 gap-2">
             {exploreOptions.map(({ label, mode, image }) => (
               <button
                 key={mode}
@@ -171,7 +173,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ))}
           </div>
 
-          <div className="mt-3 flex items-center gap-2 overflow-x-auto border-t border-white/20 px-1 pt-2">
+          <div className="gallery-shortcuts mt-3 flex items-center gap-2 overflow-x-auto border-t border-white/20 px-1 pt-2">
             <span className="shrink-0 text-[9px] font-medium uppercase tracking-wider text-white/65">
               Galleries
             </span>

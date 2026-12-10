@@ -1,0 +1,261 @@
+diff --git a/public/manifest.webmanifest b/public/manifest.webmanifest
+index 3f94d0b0471cb0cbb341dbd32c579a1c7c934b7e..ce4adbdab3347b81cdc291c8d6377a88e99da3e9 100644
+--- a/public/manifest.webmanifest
++++ b/public/manifest.webmanifest
+@@ -5,6 +5,7 @@
+   "description": "Explore the galleries and sculpture courtyard of Eden & Jay Museum.",
+   "start_url": "./",
+   "scope": "./",
++  "orientation": "landscape",
+   "display": "standalone",
+   "background_color": "#151412",
+   "theme_color": "#151412",
+diff --git a/src/components/LandingPage.tsx b/src/components/LandingPage.tsx
+index 3f23c86533f78a1af0c3b6e9945bb940bc87f1b3..af78a086b77ea5b9a3d54525c8b2ac3b64e176b2 100644
+--- a/src/components/LandingPage.tsx
++++ b/src/components/LandingPage.tsx
+@@ -84,7 +84,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
+ 
+       <main className="pointer-events-none absolute inset-0">
+         <section className="pointer-events-auto museum-scroll absolute left-4 top-[52%] max-h-[calc(100dvh-92px)] w-[calc(100vw-2rem)] -translate-y-1/2 overflow-y-auto rounded-[18px] border border-white/45 bg-stone-500/45 p-3 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:left-[clamp(24px,15vw,190px)] sm:w-[min(44vw,560px)] sm:p-4">
+-          <div className="relative h-[clamp(165px,31vh,245px)] overflow-hidden rounded-[14px] border border-white/25 bg-stone-900">
++          <div className="featured-work relative h-[clamp(165px,31vh,245px)] overflow-hidden rounded-[14px] border border-white/25 bg-stone-900">
+             <img
+               src={feature.image}
+               alt={feature.title}
+@@ -105,7 +105,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
+             </div>
+           </div>
+ 
+-          <div className="museum-scroll mt-2 flex gap-1.5 overflow-x-auto px-1 py-1">
++          <div className="featured-choices museum-scroll mt-2 flex gap-1.5 overflow-x-auto px-1 py-1">
+             {highlights.map((highlight, index) => (
+               <button
+                 key={highlight.title}
+@@ -141,10 +141,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
+             </div>
+           </div>
+ 
+-          <div className="mb-2 mt-3 px-1 text-[11px] font-semibold text-white/90">
++          <div className="mode-label mb-2 mt-3 px-1 text-[11px] font-semibold text-white/90">
+             Choose one
+           </div>
+-          <div className="grid grid-cols-3 gap-2">
++          <div className="entry-modes grid grid-cols-3 gap-2">
+             {exploreOptions.map(({ label, mode, image }) => (
+               <button
+                 key={mode}
+@@ -173,7 +173,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
+             ))}
+           </div>
+ 
+-          <div className="mt-3 flex items-center gap-2 overflow-x-auto border-t border-white/20 px-1 pt-2">
++          <div className="gallery-shortcuts mt-3 flex items-center gap-2 overflow-x-auto border-t border-white/20 px-1 pt-2">
+             <span className="shrink-0 text-[9px] font-medium uppercase tracking-wider text-white/65">
+               Galleries
+             </span>
+diff --git a/src/components/MuseumViewport.tsx b/src/components/MuseumViewport.tsx
+index ba9e72c8db13989c8ee00becb4b584b092024e07..e40ace38b93abeee537655a97fe7dbc1d4963f3d 100644
+--- a/src/components/MuseumViewport.tsx
++++ b/src/components/MuseumViewport.tsx
+@@ -19,6 +19,7 @@ import {
+ } from '../types/museum';
+ import { AABBCollider, buildMuseumWorld, MuseumWorld } from '../three/museumScene';
+ 
++import { uprightTouchScreen } from '../utils/mobileOrientation';
+ import type { WalkInput } from './WalkPad';
+ 
+ export interface MuseumViewportHandle {
+@@ -440,6 +441,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
+         ) {
+           return;
+         }
++        if (uprightTouchScreen.matches) return;
+         keys[e.code] = true;
+         if (
+           navModeRef.current === 'walk' &&
+@@ -624,6 +626,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
+         walkStateRef.current.dragging = false;
+       };
+       canvas.style.touchAction = 'none';
++      uprightTouchScreen.addEventListener('change', resetInput);
+       window.addEventListener('blur', resetInput);
+       document.addEventListener('visibilitychange', resetInput);
+       canvas.addEventListener('pointercancel', cancelPointer);
+@@ -685,6 +688,14 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
+       function tick() {
+         if (disposed) return;
+ 
++        if (uprightTouchScreen.matches) {
++          world.setMediaNearby(false);
++          mediaInRange = false;
++          lastRoomCheck = -Infinity;
++          frameId = window.setTimeout(tick, 150);
++          return;
++        }
++
+         const dt = Math.min(clock.getDelta(), 0.05);
+         const elapsed = clock.elapsedTime;
+ 
+@@ -847,6 +858,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
+         canvas.removeEventListener('pointerdown', onPointerDown);
+         canvas.removeEventListener('pointercancel', cancelPointer);
+         canvas.removeEventListener('lostpointercapture', cancelPointer);
++        uprightTouchScreen.removeEventListener('change', resetInput);
+         window.removeEventListener('blur', resetInput);
+         document.removeEventListener('visibilitychange', resetInput);
+         resetInput();
+diff --git a/src/components/WalkPad.tsx b/src/components/WalkPad.tsx
+index e4752bc4af9f96b469398a83b734bc35fc2db8b7..bfd1154391f1e0b51fb5ee6684b91d65572dba3e 100644
+--- a/src/components/WalkPad.tsx
++++ b/src/components/WalkPad.tsx
+@@ -1,6 +1,8 @@
+ import { useEffect, useRef, type RefObject } from 'react';
+ import { ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+ 
++import { uprightTouchScreen } from '../utils/mobileOrientation';
++
+ const directions = [
+   ['forward', ArrowUp],
+   ['left', ArrowLeft],
+@@ -36,10 +38,12 @@ export function WalkPad({ input }: { input: RefObject<WalkInput> }) {
+       input.current.taps.clear();
+       pad.current?.querySelectorAll('[data-held]').forEach(button => button.removeAttribute('data-held'));
+     }
++    uprightTouchScreen.addEventListener('change', reset);
+     window.addEventListener('blur', reset);
+     document.addEventListener('visibilitychange', reset);
+     return () => {
+       reset();
++      uprightTouchScreen.removeEventListener('change', reset);
+       window.removeEventListener('blur', reset);
+       document.removeEventListener('visibilitychange', reset);
+     };
+diff --git a/src/index.css b/src/index.css
+index 62e8a2a7e2a7ab643e5af1c6c4456f3d01f5c271..c16740f279be487d148e16dc4d68cb01cb9cb558 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -137,6 +137,8 @@
+     width: min(560px, calc(100% - var(--edge-left) - var(--edge-right)));
+     max-height: calc(100dvh - 64px - var(--edge-top) - var(--edge-bottom));
+     transform: none;
++    --tw-translate-x: 0px;
++    --tw-translate-y: 0px;
+     translate: none;
+     overscroll-behavior: contain;
+   }
+@@ -167,6 +169,8 @@
+     top: calc(var(--edge-top) + 60px);
+     max-height: 34dvh;
+     width: min(390px, calc(100vw - var(--edge-left) - var(--edge-right)));
++    --tw-translate-x: 0px;
++    --tw-translate-y: 0px;
+     translate: none;
+   }
+   .pavilion-tour > aside {
+@@ -178,6 +182,8 @@
+     width: 100%;
+     max-height: 38dvh;
+     overflow-y: auto;
++    --tw-translate-x: 0px;
++    --tw-translate-y: 0px;
+     translate: none;
+     margin: 0;
+   }
+@@ -189,3 +195,46 @@
+   .pavilion-tour > section { max-height: calc(100dvh - 85px - var(--edge-top)); }
+   .pavilion-tour > aside > div:first-child { max-height: 58dvh; }
+ }
++
++.rotate-screen {
++  position: fixed;
++  inset: 0;
++  display: flex;
++  flex-direction: column;
++  align-items: center;
++  justify-content: center;
++  gap: 1rem;
++  padding: 2rem;
++  background: #151412;
++  color: #f6eddb;
++  text-align: center;
++}
++.rotate-screen p { max-width: 30ch; color: #d4cec4; }
++
++@media (orientation: landscape) and (pointer: coarse) {
++  .pavilion-landing main > section {
++    display: grid;
++    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
++    grid-template-areas:
++      "feature label"
++      "feature modes"
++      "thumbs galleries";
++    gap: 6px 14px;
++    align-content: start;
++    top: calc(var(--edge-top) + 54px);
++    left: var(--edge-left);
++    width: min(900px, calc(100vw - var(--edge-left) - var(--edge-right)));
++    max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - 58px);
++    --tw-translate-x: 0px;
++    --tw-translate-y: 0px;
++    translate: none;
++    transform: none;
++  }
++  .pavilion-landing main > aside { display: none; }
++  .featured-work { grid-area: feature; height: clamp(110px, 35dvh, 240px); }
++  .featured-choices { grid-area: thumbs; margin: 0; min-width: 0; }
++  .mode-label { grid-area: label; margin: 0; align-self: end; }
++  .entry-modes { grid-area: modes; align-self: center; }
++  .gallery-shortcuts { grid-area: galleries; min-width: 0; margin: 0; }
++  .pavilion-landing main > section button { min-height: 44px; }
++}
+diff --git a/src/main.tsx b/src/main.tsx
+index 1f0cc5f61c7c72e08b1478f3d117b26191bcdfb7..3b27996a4b70edbbf3e3bd70c9a56b0e94195068 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -1,8 +1,34 @@
+ import {createRoot} from 'react-dom/client';
++import {useSyncExternalStore} from 'react';
++import {RotateCw} from 'lucide-react';
++import {uprightTouchScreen} from './utils/mobileOrientation';
+ import App from './App.tsx';
+ import './index.css';
+ 
+-createRoot(document.getElementById('root')!).render(<App />);
++function subscribeToOrientation(update: () => void) {
++  uprightTouchScreen.addEventListener('change', update);
++  return () => uprightTouchScreen.removeEventListener('change', update);
++}
++
++function Pavilion() {
++  const upright = useSyncExternalStore(subscribeToOrientation, () => uprightTouchScreen.matches);
++  return (
++    <>
++      <div inert={upright} style={{visibility: upright ? 'hidden' : 'visible'}}>
++        <App />
++      </div>
++      {upright && (
++        <main className="rotate-screen">
++          <RotateCw size={36} aria-hidden="true" />
++          <h1 className="font-display text-3xl">Turn your device sideways</h1>
++          <p>The pavilion opens in landscape. If the view stays here, turn on screen rotation.</p>
++        </main>
++      )}
++    </>
++  );
++}
++
++createRoot(document.getElementById('root')!).render(<Pavilion />);
+ 
+ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+   window.addEventListener('load', () => {
+diff --git a/src/utils/mobileOrientation.ts b/src/utils/mobileOrientation.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..86661f8371401497dbeeff3929a48694ceb2ffe5
+--- /dev/null
++++ b/src/utils/mobileOrientation.ts
+@@ -0,0 +1,4 @@
++// A narrow desktop window should still work with a mouse and keyboard.
++export const uprightTouchScreen = window.matchMedia(
++  '(orientation: portrait) and (pointer: coarse)'
++);

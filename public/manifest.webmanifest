@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Souare-Gutierrez Pavilion",
+  "short_name": "Pavilion",
+  "description": "Explore the galleries and sculpture courtyard of Eden & Jay Museum.",
+  "start_url": "./",
+  "scope": "./",
+  "orientation": "landscape",
+  "display": "standalone",
+  "background_color": "#151412",
+  "theme_color": "#151412",
+  "icons": [
+    { "src": "icons/pavilion-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/pavilion-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/pavilion-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

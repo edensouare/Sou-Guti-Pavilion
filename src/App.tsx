@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import type { WalkInput } from './components/WalkPad';
 import type { MuseumViewportHandle } from './components/MuseumViewport';
 import { MuseumHUD } from './components/MuseumHUD';
 import { LandingPage } from './components/LandingPage';
@@ -120,6 +121,7 @@ function persistExhibitPatch(exhibits: ExhibitItem[]) {
 }
 
 export default function App() {
+  const touchKeys = useRef<WalkInput>({ held: new Set(), taps: new Set() });
   const viewportRef = useRef<MuseumViewportHandle | null>(null);
   const tourPreviousNavigationMode = useRef<NavigationMode>('walk');
   const pendingRoomFocus = useRef<RoomId | null>(null);
@@ -148,7 +150,9 @@ export default function App() {
   const [hoveredHeadphoneExhibitId, setHoveredHeadphoneExhibitId] = useState<
     string | null
   >(null);
-  const [hudCollapsed, setHudCollapsed] = useState(false);
+  const [hudCollapsed, setHudCollapsed] = useState(() =>
+    window.matchMedia('(any-pointer: coarse), (max-width: 640px)').matches
+  );
   const [appMode, setAppMode] = useState<
     'landing' | 'free_roam' | 'guided_walkthrough' | 'artifact_catalog'
   >('landing');
@@ -576,7 +580,7 @@ export default function App() {
     !viewportReady;
 
   return (
-    <main className="relative w-screen h-screen overflow-hidden bg-stone-950">
+    <main className="relative w-full h-dvh overflow-hidden bg-stone-950">
       {appMode === 'landing' ? (
         <LandingPage
           onSelectMode={(mode) => {
@@ -613,6 +617,7 @@ export default function App() {
           <Suspense fallback={<RotundaBackdrop />}>
             <MuseumViewport
               ref={viewportRef}
+              touchKeys={touchKeys}
               onReady={handleViewportReady}
               navigationMode={navigationMode}
               balancedGlass={balancedGlass}
@@ -627,6 +632,7 @@ export default function App() {
           </Suspense>
 
           <MuseumHUD
+            touchKeys={touchKeys}
             activeRoom={activeRoom}
             navigationMode={navigationMode}
             lightingPreset={lightingPreset}

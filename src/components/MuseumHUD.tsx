@@ -25,7 +25,10 @@ import {
 } from '../types/museum';
 import { assetUrl } from '../utils/assets';
 
+import { WalkPad, type WalkInput } from './WalkPad';
+
 interface MuseumHUDProps {
+  touchKeys: React.RefObject<WalkInput>;
   activeRoom: RoomId;
   navigationMode: NavigationMode;
   balancedGlass: boolean;
@@ -153,6 +156,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   hoveredHeadphoneExhibitId,
   hudCollapsed,
   walkthroughMode = false,
+  touchKeys,
   mediaPlayerState,
   mediaUploading,
   mediaUploadError,
@@ -252,7 +256,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
+    <div data-walkthrough={walkthroughMode} className="pavilion-hud pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
       {/* Minimal Top-Left Museum Title & Location Readout */}
       <header className="flex items-start justify-between p-4 sm:p-5">
         <div
@@ -350,6 +354,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    if (window.matchMedia('(max-width: 767px), (max-height: 520px)').matches) setCatalogOpen(false);
                     onSelectCatalogExhibit(item.id);
                   }}
                   className={`w-full text-left px-4 py-3 transition-colors hover:bg-stone-800/70 ${
@@ -615,8 +620,12 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
         </aside>
       )}
 
+      {navigationMode === 'walk' && !walkthroughMode && !catalogOpen && !selectedExhibit && (
+        <WalkPad input={touchKeys} />
+      )}
+
       {/* Bottom Dock Container (Centered, Collapsible, Zero Viewport Clutter) */}
-      <div className="flex flex-col items-center pb-4 px-3 gap-2">
+      <div className="gallery-dock flex flex-col items-center pb-4 px-3 gap-2">
         {hoveredExhibit && !selectedExhibit && (
             <div
               className="pointer-events-none px-3.5 py-1.5 rounded-md border border-stone-700/70 text-xs text-stone-200 shadow-md"
@@ -633,7 +642,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
         {/* Walk Hint when in Walk mode */}
         {navigationMode === 'walk' && !hudCollapsed && (
           <div
-            className="pointer-events-none px-3 py-1 rounded-md border border-stone-700/60 text-[11px] text-stone-300"
+            className="keyboard-hint pointer-events-none px-3 py-1 rounded-md border border-stone-700/60 text-[11px] text-stone-300"
             style={{ backgroundColor: 'rgba(22, 20, 18, 0.85)' }}
           >
             WASD or Arrow keys to walk · Drag to look around · Click any work to inspect
@@ -646,6 +655,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
             <button
               type="button"
               onClick={onToggleHud}
+              aria-expanded={!hudCollapsed}
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-t-md border border-b-0 border-stone-700/80 text-[11px] font-medium text-stone-300 hover:text-stone-100 transition-colors whitespace-nowrap"
               style={{ backgroundColor: 'rgba(22, 20, 18, 0.92)' }}
             >

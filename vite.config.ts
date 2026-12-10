@@ -2,6 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import {pathToFileURL} from 'node:url';
+import {writeServiceWorker} from './scripts/make-service-worker.mjs';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
@@ -23,6 +25,17 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      {
+        name: 'pavilion-offline',
+        apply: 'build',
+        writeBundle({ dir }) {
+          if (!dir) return;
+          writeServiceWorker(
+            pathToFileURL(path.resolve(dir) + path.sep),
+            path.resolve(import.meta.dirname, 'scripts/service-worker.js')
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
