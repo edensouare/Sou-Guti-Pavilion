@@ -28,6 +28,8 @@ import { assetUrl } from '../utils/assets';
 interface MuseumHUDProps {
   activeRoom: RoomId;
   navigationMode: NavigationMode;
+  balancedGlass: boolean;
+  onChangeGlassQuality: (balanced: boolean) => void;
   lightingPreset: LightingPreset;
   exhibits: ExhibitItem[];
   selectedExhibitId: string | null;
@@ -142,6 +144,8 @@ const EXHIBIT_REFERENCE_FALLBACKS: Record<
 export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   activeRoom,
   navigationMode,
+  balancedGlass,
+  onChangeGlassQuality,
   lightingPreset,
   exhibits,
   selectedExhibitId,
@@ -184,6 +188,9 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   const selectedExhibit = selectedExhibitId
     ? exhibits.find((e) => e.id === selectedExhibitId) ?? null
     : null;
+  const selectedScreen = selectedExhibit?.kind === 'media_screen'
+    ? mediaPlayerState.screens[selectedExhibit.id]
+    : undefined;
   const hoveredExhibit = hoveredExhibitId
     ? exhibits.find((e) => e.id === hoveredExhibitId) ?? null
     : null;
@@ -440,6 +447,19 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 </p>
               </div>
             </div>
+
+            {selectedScreen?.src && activeRoom === 'media_room' && (
+              <div>
+                <button
+                  type="button"
+                  className="rounded-md border border-stone-700 bg-stone-900 px-3 py-2 text-sm text-stone-100"
+                  onClick={() => onToggleMediaPlay(selectedScreen.exhibitId)}
+                >
+                  {selectedScreen.isPlaying ? 'Pause video' : 'Play video'}
+                </button>
+                {selectedScreen.error && <p role="status" className="mt-1 text-xs">{selectedScreen.error}</p>}
+              </div>
+            )}
 
             {/* Replacement Controls for 3D Artifacts */}
             {selectedExhibit.kind !== 'painting' &&
@@ -717,6 +737,19 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               {!walkthroughMode && (
                 <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
               )}
+
+              <label className="flex shrink-0 items-center gap-1 rounded-lg border border-stone-800 bg-stone-900 px-2 py-1 text-xs text-stone-200">
+                Glass
+                <select
+                  className="bg-stone-900 py-1"
+                  aria-label="Glass quality"
+                  value={balancedGlass ? 'balanced' : 'detailed'}
+                  onChange={(event) => onChangeGlassQuality(event.target.value === 'balanced')}
+                >
+                  <option value="balanced">Balanced</option>
+                  <option value="detailed">Detailed</option>
+                </select>
+              </label>
 
               {/* Lighting Presets */}
               <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">

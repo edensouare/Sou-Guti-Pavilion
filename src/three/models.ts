@@ -44,7 +44,7 @@ function prepareLoadedGltfMaterials(root: THREE.Object3D, maxAnisotropy: number,
       const mesh = obj as THREE.Mesh;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
+      mesh.frustumCulled = !(mesh as THREE.SkinnedMesh).isSkinnedMesh;
 
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       mats.forEach((mat) => {
@@ -356,7 +356,7 @@ export function createGlassVitrineGroup(
   height: number,
   depth: number,
   isSoftwareGl: boolean
-): THREE.Group {
+) {
   const group = new THREE.Group();
 
   const ironMat = new THREE.MeshStandardMaterial({
@@ -467,7 +467,7 @@ export function createGlassVitrineGroup(
   edges.renderOrder = 11;
   group.add(edges);
 
-  return group;
+  return { group, glassMaterial: glassMat };
 }
 
 export function createArtifactModel(
@@ -5094,7 +5094,6 @@ export function createArtifactModel(
                 skinned.castShadow = true;
                 skinned.receiveShadow = true;
               } else if ((obj as THREE.Mesh).isMesh) {
-                obj.frustumCulled = false;
                 obj.castShadow = true;
                 obj.receiveShadow = true;
               }
@@ -5138,7 +5137,8 @@ export interface WallArtworkHandle {
 
 export function createWallArtworkGroup(
   exhibit: ExhibitItem,
-  assets: SharedModelAssets
+  assets: SharedModelAssets,
+  scheduleImage: (load: () => void) => void
 ): WallArtworkHandle {
   const group = new THREE.Group();
   const [w, h] = exhibit.artworkSize ?? [2.0, 1.5];
@@ -5249,22 +5249,25 @@ export function createWallArtworkGroup(
   if (exhibit.customImageUrl) {
     const targetUrl = exhibit.customImageUrl;
     canvasMaterial.userData.targetImageUrl = targetUrl;
-    loadCustomImageTexture(targetUrl, assets.maxAnisotropy)
-      .then((tex) => {
-        if (canvasMaterial.userData.targetImageUrl !== targetUrl) {
-          tex.dispose();
-          return;
-        }
-        const prev = canvasMaterial.map;
-        canvasMaterial.map = tex;
-        canvasMaterial.color.set(0xffffff);
-        canvasMaterial.needsUpdate = true;
-        canvasMaterial.userData.loadedImageUrl = targetUrl;
-        if (prev && prev !== tex) prev.dispose();
-      })
-      .catch((error) => {
-        console.error(`Failed to load artwork image for "${exhibit.id}":`, error);
-      });
+    scheduleImage(() => {
+      if (group.userData.disposed || canvasMaterial.userData.targetImageUrl !== targetUrl) return;
+      loadCustomImageTexture(targetUrl, assets.maxAnisotropy)
+        .then((tex) => {
+          if (group.userData.disposed || canvasMaterial.userData.targetImageUrl !== targetUrl) {
+            tex.dispose();
+            return;
+          }
+          const prev = canvasMaterial.map;
+          canvasMaterial.map = tex;
+          canvasMaterial.color.set(0xffffff);
+          canvasMaterial.needsUpdate = true;
+          canvasMaterial.userData.loadedImageUrl = targetUrl;
+          if (prev && prev !== tex) prev.dispose();
+        })
+        .catch((error) => {
+          console.error(`Failed to load artwork image for "${exhibit.id}":`, error);
+        });
+    });
   }
 
   const canvasMesh = new THREE.Mesh(

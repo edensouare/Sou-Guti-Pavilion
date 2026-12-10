@@ -31,15 +31,8 @@ import {
   WallArtworkHandle,
 } from './models';
 import {
-  createBlackMuseumRugTexture,
   createContactShadowTexture,
-  createDarkSlateTextures,
-  createFlagstoneTextures,
-  createGothicStoneWallTextures,
-  createHerringboneOakTextures,
-  createMeadowLawnTexture,
   createPlaceholderPaintingTexture,
-  createTravertineTextures,
   loadCustomImageTexture,
 } from './textures';
 
@@ -78,6 +71,9 @@ export interface MuseumWorld {
   colliders: AABBCollider[];
   rotatingArtifacts: THREE.Object3D[];
   waterUniforms: { uTime: { value: number } };
+  setBalancedGlass: (balanced: boolean) => void;
+  updatePaintingLights: (camera: THREE.Camera) => void;
+  setMediaNearby: (nearby: boolean) => void;
   setLightingPreset: (preset: LightingPreset) => void;
   updateArtworkImage: (id: string, imageUrl?: string) => Promise<void>;
   swapArtifactVariant: (id: string, variant: ArtifactVariant) => void;
@@ -134,10 +130,19 @@ export function buildMuseumWorld(
     return (load: () => void) => { pendingModels.add({ x, z, load }); };
   }
   function loadNearbyModels(x: number, z: number) {
+    let nearest: { x: number; z: number; load: () => void } | undefined;
+    let bestDistance = Infinity;
     for (const model of pendingModels) {
-      if (Math.hypot(x - model.x, z - model.z) > 14) continue;
-      pendingModels.delete(model);
-      model.load();
+      const distance = (x - model.x) ** 2 + (z - model.z) ** 2;
+      // From inside the courtyard, fill the far garden after the nearest displays.
+      const inGarden = z < -7 && model.z < -7;
+      if (distance > bestDistance || (!inGarden && distance > 14 * 14)) continue;
+      nearest = model;
+      bestDistance = distance;
+    }
+    if (nearest) {
+      pendingModels.delete(nearest);
+      nearest.load();
     }
   }
 
@@ -149,6 +154,20 @@ export function buildMuseumWorld(
   pmremGenerator.dispose();
 
   const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+  const textureLoader = new THREE.TextureLoader();
+  function surface(name: string, repeatX: number, repeatY: number, color = true) {
+    const texture = textureLoader.load(assetUrl(`/assets/surfaces/${name}.webp`));
+    if (color) texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = maxAnisotropy;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.repeat.set(repeatX, repeatY);
+    return texture;
+  }
+  const stoneBump = surface('walls-bumpMap', 3, 2, false);
+  function stone(name: string) {
+    return { map: surface(`${name}-map`, 3, 2), bumpMap: stoneBump };
+  }
+
   const contactShadowTex = createContactShadowTexture();
   const assets: SharedModelAssets = {
     contactShadowTex,
@@ -210,7 +229,10 @@ export function buildMuseumWorld(
   const occluders: THREE.Object3D[] = [];
 
   // ================= 1. FLOORS =================
-  const travertine = createTravertineTextures(maxAnisotropy);
+  const travertine = {
+    map: surface('travertine-map', 4, 4),
+    bumpMap: surface('travertine-bumpMap', 4, 4, false),
+  };
   const rotundaFloorMat = new THREE.MeshStandardMaterial({
     map: travertine.map,
     bumpMap: travertine.bumpMap,
@@ -226,7 +248,10 @@ export function buildMuseumWorld(
   rotundaFloor.receiveShadow = true;
   scene.add(rotundaFloor);
 
-  const oak = createHerringboneOakTextures(maxAnisotropy);
+  const oak = {
+    map: surface('oak-map', 5, 5),
+    roughnessMap: surface('oak-roughnessMap', 5, 5, false),
+  };
   const eastFloorMat = new THREE.MeshStandardMaterial({
     map: oak.map,
     roughnessMap: oak.roughnessMap,
@@ -239,7 +264,10 @@ export function buildMuseumWorld(
   eastFloor.receiveShadow = true;
   scene.add(eastFloor);
 
-  const slate = createDarkSlateTextures(maxAnisotropy);
+  const slate = {
+    map: surface('slate-map', 4, 4),
+    bumpMap: surface('slate-bumpMap', 4, 4, false),
+  };
   const westFloorMat = new THREE.MeshStandardMaterial({
     map: slate.map,
     bumpMap: slate.bumpMap,
@@ -262,7 +290,7 @@ export function buildMuseumWorld(
   mediaFloor.receiveShadow = true;
   scene.add(mediaFloor);
 
-  const mediaRugTex = createBlackMuseumRugTexture(maxAnisotropy);
+  const mediaRugTex = surface('rug-map', 1, 1);
   const mediaRugMat = new THREE.MeshStandardMaterial({
     map: mediaRugTex,
     roughness: 0.96,
@@ -286,7 +314,7 @@ export function buildMuseumWorld(
   scene.add(mediaRearRug);
 
   // ================= 2. GOTHIC WALLS & ARCHITECTURAL SHELL =================
-  const rotundaStone = createGothicStoneWallTextures('#373330', maxAnisotropy);
+  const rotundaStone = stone('rotunda');
   const rotundaWallMat = new THREE.MeshStandardMaterial({
     map: rotundaStone.map,
     bumpMap: rotundaStone.bumpMap,
@@ -295,7 +323,7 @@ export function buildMuseumWorld(
     metalness: 0.04,
   });
 
-  const crimsonStone = createGothicStoneWallTextures('#391D21', maxAnisotropy);
+  const crimsonStone = stone('crimson');
   const crimsonWallMat = new THREE.MeshStandardMaterial({
     map: crimsonStone.map,
     bumpMap: crimsonStone.bumpMap,
@@ -304,7 +332,7 @@ export function buildMuseumWorld(
     metalness: 0.04,
   });
 
-  const vaultStone = createGothicStoneWallTextures('#1F1D1C', maxAnisotropy);
+  const vaultStone = stone('vault');
   const vaultWallMat = new THREE.MeshStandardMaterial({
     map: vaultStone.map,
     bumpMap: vaultStone.bumpMap,
@@ -313,7 +341,7 @@ export function buildMuseumWorld(
     metalness: 0.05,
   });
 
-  const exteriorStone = createGothicStoneWallTextures('#413D39', maxAnisotropy);
+  const exteriorStone = stone('exterior');
   const exteriorStoneMat = new THREE.MeshStandardMaterial({
     map: exteriorStone.map,
     bumpMap: exteriorStone.bumpMap,
@@ -384,7 +412,7 @@ export function buildMuseumWorld(
 
   // Dark museum media gallery (x: 21.2 .. 30.8, z: -4.4 .. +4.4, ceiling: 4.6m)
   // Built with a freestanding middle partition wall (walkable all around) + rear gallery bay & back wall
-  const mediaStone = createGothicStoneWallTextures('#08080A', maxAnisotropy);
+  const mediaStone = stone('media');
   const mediaWallMat = new THREE.MeshStandardMaterial({
     map: mediaStone.map,
     bumpMap: mediaStone.bumpMap,
@@ -707,7 +735,10 @@ export function buildMuseumWorld(
   colliders.push({ minX: -15.2, maxX: -12.8, minZ: 3.5, maxZ: 4.5 });
 
   // ================= 4. OUTDOOR GOTHIC CLOISTER & TERRAIN =================
-  const flagstone = createFlagstoneTextures(maxAnisotropy);
+  const flagstone = {
+    map: surface('flagstone-map', 5, 4),
+    bumpMap: surface('flagstone-bumpMap', 5, 4, false),
+  };
   const terraceMat = new THREE.MeshStandardMaterial({
     map: flagstone.map,
     bumpMap: flagstone.bumpMap,
@@ -861,7 +892,7 @@ export function buildMuseumWorld(
   meadowGeo.computeVertexNormals();
 
   const meadowMat = new THREE.MeshStandardMaterial({
-    map: createMeadowLawnTexture(maxAnisotropy),
+    map: surface('meadow-map', 18, 18),
     roughness: 0.94,
     metalness: 0.0,
   });
@@ -991,11 +1022,13 @@ export function buildMuseumWorld(
     { species: 'cypress', pos: [10.5, 0, -25.8], scale: 0.98 },
   ];
   courtyardTrees.forEach((t, idx) => {
-    const tree = createOutdoorTree(t.species, assets);
-    tree.position.set(t.pos[0], t.pos[1], t.pos[2]);
-    tree.scale.setScalar(t.scale);
-    tree.rotation.y = (idx * 1.37 + (t.pos[0] > 0 ? 2.4 : 0.35)) % (Math.PI * 2);
-    scene.add(tree);
+    deferAt(t.pos[0], t.pos[2])(() => {
+      const tree = createOutdoorTree(t.species, assets);
+      tree.position.set(t.pos[0], t.pos[1], t.pos[2]);
+      tree.scale.setScalar(t.scale);
+      tree.rotation.y = (idx * 1.37 + (t.pos[0] > 0 ? 2.4 : 0.35)) % (Math.PI * 2);
+      scene.add(tree);
+    });
     colliders.push({
       minX: t.pos[0] - 0.75,
       maxX: t.pos[0] + 0.75,
@@ -1020,9 +1053,11 @@ export function buildMuseumWorld(
     { tone: 'blush_ivory', obelisk: true, pos: [10.8, 0.11, -23.5] },
   ];
   roseSpecs.forEach((r) => {
-    const bush = createGothicRoseBush(r.tone, r.obelisk, assets);
-    bush.position.set(...r.pos);
-    scene.add(bush);
+    deferAt(r.pos[0], r.pos[2])(() => {
+      const bush = createGothicRoseBush(r.tone, r.obelisk, assets);
+      bush.position.set(...r.pos);
+      scene.add(bush);
+    });
   });
 
   // Fluted Gothic Stone Urns (Crimson Lilies, Silver Ferns, Trailing Ivy)
@@ -1038,9 +1073,11 @@ export function buildMuseumWorld(
     { variant: 'silver_fern', pos: [4.9, 0, -19.7] },
   ];
   urnSpecs.forEach((u) => {
-    const urn = createGothicUrnPlanter(u.variant, assets);
-    urn.position.set(...u.pos);
-    scene.add(urn);
+    deferAt(u.pos[0], u.pos[2])(() => {
+      const urn = createGothicUrnPlanter(u.variant, assets);
+      urn.position.set(...u.pos);
+      scene.add(urn);
+    });
     colliders.push({
       minX: u.pos[0] - 0.42,
       maxX: u.pos[0] + 0.42,
@@ -1107,12 +1144,14 @@ export function buildMuseumWorld(
         px = sideSign * 9.55;
       }
       const species = bedSpeciesCycle[(i * 3 + sideIdx * 5) % bedSpeciesCycle.length];
-      const plant = createGardenBedPlant(species, assets, sideIdx * 100 + i + 1, deferAt(px, pz));
-      plant.position.set(px, 0.11, pz);
-      plant.rotation.y = ((i * 1.618 + sideIdx * 2.1) % (Math.PI * 2));
-      const scale = 0.86 + ((i * 17 + sideIdx * 7) % 35) / 100;
-      plant.scale.setScalar(scale);
-      scene.add(plant);
+      deferAt(px, pz)(() => {
+        const plant = createGardenBedPlant(species, assets, sideIdx * 100 + i + 1, deferAt(px, pz));
+        plant.position.set(px, 0.11, pz);
+        plant.rotation.y = ((i * 1.618 + sideIdx * 2.1) % (Math.PI * 2));
+        const scale = 0.86 + ((i * 17 + sideIdx * 7) % 35) / 100;
+        plant.scale.setScalar(scale);
+        scene.add(plant);
+      });
     }
   }
 
@@ -1193,7 +1232,40 @@ export function buildMuseumWorld(
   const exhibitsMap = new Map<string, ExhibitSceneHandle>();
   const clickables: THREE.Object3D[] = [];
   const rotatingArtifacts: THREE.Object3D[] = [];
-  const wallSpotlights: THREE.SpotLight[] = [];
+  const paintingLights = Array.from({ length: 4 }, () => {
+    const light = new THREE.SpotLight(0xffdfb3, 14, 8.5, Math.PI / 5.2, 0.72, 1.75);
+    scene.add(light, light.target);
+    return light;
+  });
+  const wallSpotlights = [...paintingLights];
+  const paintings: { lamp: THREE.Vector3; target: THREE.Vector3; color: number; score: number }[] = [];
+  const viewDirection = new THREE.Vector3();
+  const toPainting = new THREE.Vector3();
+  function updatePaintingLights(camera: THREE.Camera) {
+    camera.getWorldDirection(viewDirection);
+    for (const painting of paintings) {
+      toPainting.subVectors(painting.target, camera.position);
+      const distance = toPainting.length();
+      const facing = toPainting.dot(viewDirection) / Math.max(distance, 0.01);
+      painting.score = distance + 8 * (1 - facing);
+    }
+    paintings.sort((a, b) => a.score - b.score);
+    paintingLights.forEach((light, index) => {
+      const painting = paintings[index];
+      if (!painting) return;
+      light.position.copy(painting.lamp);
+      light.target.position.copy(painting.target);
+      light.color.setHex(painting.color);
+    });
+  }
+  const caseGlass: THREE.MeshPhysicalMaterial[] = [];
+  function setBalancedGlass(balanced: boolean) {
+    for (const material of caseGlass) {
+      const simple = balanced || isSoftwareGl;
+      material.transmission = simple ? 0 : 0.94;
+      material.opacity = simple ? 0.28 : 1;
+    }
+  }
   const vitrineLights: THREE.PointLight[] = [];
 
   INITIAL_EXHIBITS.forEach((item) => {
@@ -1249,26 +1321,21 @@ export function buildMuseumWorld(
         plinthHeight: 0,
       });
     } else if (exhibit.kind === 'painting') {
-      const artworkHandle = createWallArtworkGroup(exhibit, assets);
+      const artworkHandle = createWallArtworkGroup(
+        exhibit, assets, exhibit.roomId === 'rotunda'
+          ? (load) => load()
+          : deferAt(exhibit.position[0], exhibit.position[2])
+      );
       root.add(artworkHandle.group);
       clickables.push(artworkHandle.hitProxy);
 
-      // Dedicated museum gallery spotlight aimed directly at the painting canvas!
-      const spot = new THREE.SpotLight(
-        exhibit.easelDisplay ? 0xfff0dc : 0xffdfb3,
-        exhibit.easelDisplay ? 17 : 14,
-        8.5,
-        Math.PI / 5.2,
-        0.72,
-        1.75
-      );
       const [artW, artH] = exhibit.artworkSize ?? [2.0, 1.5];
-      // Positioned in local painting frame space (+Z is in front of wall)
-      spot.position.set(0, artH * 0.65 + 1.15, exhibit.easelDisplay ? 1.85 : 1.65);
-      spot.target.position.set(0, -0.05, 0.04);
-      root.add(spot);
-      root.add(spot.target);
-      wallSpotlights.push(spot);
+      paintings.push({
+        lamp: root.localToWorld(new THREE.Vector3(0, artH * 0.65 + 1.15, exhibit.easelDisplay ? 1.85 : 1.65)),
+        target: root.localToWorld(new THREE.Vector3(0, -0.05, 0.04)),
+        color: exhibit.easelDisplay ? 0xfff0dc : 0xffdfb3,
+        score: 0,
+      });
 
       if (exhibit.easelDisplay) {
         const cosR = Math.abs(Math.cos(exhibit.rotationY));
@@ -1333,7 +1400,8 @@ export function buildMuseumWorld(
       }
 
       if (isGlass) {
-        const vitrine = createGlassVitrineGroup(vw, vh, vd, isSoftwareGl);
+        const { group: vitrine, glassMaterial } = createGlassVitrineGroup(vw, vh, vd, isSoftwareGl);
+        caseGlass.push(glassMaterial);
         vitrine.position.y = plinthH;
         root.add(vitrine);
 
@@ -1379,17 +1447,19 @@ export function buildMuseumWorld(
         : isGlass
         ? plinthH + 0.035
         : plinthH;
-      const model = createArtifactModel(
-        exhibit.artifactVariant ?? 'guadalajara_cathedral',
-        assets,
-        deferAt(exhibit.position[0], exhibit.position[2])
-      );
-      artifactHolder.add(model);
+      const buildArtifact = () => {
+        if (artifactHolder.children.length) return;
+        const model = createArtifactModel(
+          exhibit.artifactVariant ?? 'guadalajara_cathedral',
+          assets,
+          deferAt(exhibit.position[0], exhibit.position[2])
+        );
+        artifactHolder.add(model);
+        if (model.userData.rotatesSlowly) rotatingArtifacts.push(model);
+      };
+      if (exhibit.roomId === 'rotunda') buildArtifact();
+      else deferAt(exhibit.position[0], exhibit.position[2])(buildArtifact);
       root.add(artifactHolder);
-
-      if (model.userData.rotatesSlowly) {
-        rotatingArtifacts.push(model);
-      }
 
       // Hero open-air sculpture spotlight
       if (!isGlass && exhibit.roomId !== 'courtyard') {
@@ -1570,6 +1640,9 @@ export function buildMuseumWorld(
     headphoneWorldPos: THREE.Vector3;
     videoEl: HTMLVideoElement;
     videoTex: THREE.VideoTexture | null;
+    poster: THREE.Texture | null;
+    defaultVideo: string | undefined;
+    wantsPlayback: boolean;
     userVolume: number;
     status: MediaScreenStatus;
   }
@@ -1578,6 +1651,7 @@ export function buildMuseumWorld(
   let activeHeadphoneExhibitId: string | null = null;
   let headphoneSelectDist = 0;
 
+  let mediaNearby = false;
   const primaryScreenId = 'screen-media-main';
 
   exhibitsMap.forEach((handle, id) => {
@@ -1588,7 +1662,7 @@ export function buildMuseumWorld(
 
     const videoEl = document.createElement('video');
     videoEl.playsInline = true;
-    videoEl.preload = 'auto';
+    videoEl.preload = 'none';
     videoEl.crossOrigin = 'anonymous';
     videoEl.loop = true;
     videoEl.muted = true; // All videos play silently on repeat until a listener puts on headphones
@@ -1601,6 +1675,9 @@ export function buildMuseumWorld(
       headphoneWorldPos: hpWorld,
       videoEl,
       videoTex: null,
+      poster: null,
+      defaultVideo: handle.exhibit.customVideoUrl,
+      wantsPlayback: false,
       userVolume: DEFAULT_HEADPHONE_VOLUME,
       status: {
         exhibitId: id,
@@ -1640,6 +1717,10 @@ export function buildMuseumWorld(
       rt.status = { ...rt.status, isPlaying: true, error: null };
       rt.glowLight.intensity = 1.25;
       emitMediaState();
+    });
+
+    videoEl.addEventListener('ended', () => {
+      if (videoEl.ended) rt.wantsPlayback = false;
     });
 
     videoEl.addEventListener('pause', () => {
@@ -1726,8 +1807,13 @@ export function buildMuseumWorld(
 
   function applyScreenStandby(rt: ScreenRuntime) {
     rt.handle.surfaceMesh.scale.set(rt.handle.maxW, rt.handle.maxH, 1);
-    rt.handle.surfaceMat.map = rt.handle.standbyTexture;
-    rt.handle.surfaceMat.emissiveMap = rt.handle.standbyTexture;
+    if (rt.defaultVideo && rt.status.src === rt.defaultVideo && !rt.poster) {
+      rt.poster = textureLoader.load(assetUrl(`/assets/screen-posters/${rt.exhibitId}.webp`));
+      rt.poster.colorSpace = THREE.SRGBColorSpace;
+    }
+    const still = (rt.status.src === rt.defaultVideo && rt.poster) || rt.handle.standbyTexture;
+    rt.handle.surfaceMat.map = still;
+    rt.handle.surfaceMat.emissiveMap = still;
     rt.handle.surfaceMat.emissiveIntensity = 0.72;
     rt.handle.surfaceMat.needsUpdate = true;
     rt.glowLight.intensity = 0.55;
@@ -1779,12 +1865,7 @@ export function buildMuseumWorld(
       const isActive = id === exhibitId;
       rt.handle.setHeadphoneActive(isActive);
       rt.videoEl.muted = !isActive;
-      if (isActive) {
-        rt.videoEl.volume = rt.userVolume;
-        if (rt.status.src && rt.videoEl.paused) {
-          rt.videoEl.play().catch(() => {});
-        }
-      }
+      if (isActive) rt.videoEl.volume = rt.userVolume;
       rt.status = { ...rt.status, isMuted: !isActive };
     });
     emitMediaState();
@@ -1798,6 +1879,39 @@ export function buildMuseumWorld(
     }
   }
 
+  async function syncPlayback(rt: ScreenRuntime) {
+    const { videoEl, status } = rt;
+    if (!mediaNearby || !status.src) {
+      videoEl.pause();
+      return;
+    }
+    if (!videoEl.hasAttribute('src')) {
+      videoEl.preload = 'metadata';
+      videoEl.src = assetUrl(status.src);
+      videoEl.load();
+    }
+    if (!rt.wantsPlayback) {
+      videoEl.pause();
+      return;
+    }
+    try {
+      await videoEl.play();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      if (!mediaNearby || !rt.wantsPlayback || rt.status.src !== status.src) return;
+      rt.wantsPlayback = false;
+      rt.status = { ...rt.status, error: 'Playback could not start. Select Play to retry.' };
+      emitMediaState();
+    }
+  }
+
+  function setMediaNearby(nearby: boolean) {
+    if (mediaNearby === nearby) return;
+    mediaNearby = nearby;
+    if (!nearby) deselectHeadphones();
+    screensMap.forEach((rt) => { void syncPlayback(rt); });
+  }
+
   function loadMediaVideo(
     url: string,
     fileName: string | null = null,
@@ -1806,10 +1920,14 @@ export function buildMuseumWorld(
   ) {
     const rt = screensMap.get(exhibitId);
     const trimmed = url.trim();
-    if (!rt || !trimmed) return;
+    if (!rt || !trimmed || rt.status.src === trimmed) return;
     const isListeningThis = activeHeadphoneExhibitId === exhibitId;
     rt.videoEl.pause();
-    rt.videoEl.src = assetUrl(trimmed);
+    if (rt.videoEl.hasAttribute('src')) {
+      rt.videoEl.removeAttribute('src');
+      rt.videoEl.load();
+    }
+    rt.wantsPlayback = autoPlay;
     rt.videoEl.loop = rt.status.loop;
     rt.videoEl.muted = !isListeningThis;
     rt.videoEl.volume = rt.userVolume;
@@ -1825,15 +1943,9 @@ export function buildMuseumWorld(
       videoHeight: 0,
       error: null,
     };
+    applyScreenStandby(rt);
     emitMediaState();
-    rt.videoEl.load();
-    if (autoPlay) {
-      rt.videoEl.play().catch(() => {
-        rt.videoEl.muted = true;
-        rt.status = { ...rt.status, isMuted: true };
-        rt.videoEl.play().catch(() => {});
-      });
-    }
+    void syncPlayback(rt);
   }
 
   function clearMediaVideo(exhibitId = primaryScreenId) {
@@ -1845,7 +1957,7 @@ export function buildMuseumWorld(
     rt.videoEl.pause();
     rt.videoEl.removeAttribute('src');
     rt.videoEl.load();
-    applyScreenStandby(rt);
+    rt.wantsPlayback = false;
     rt.status = {
       ...rt.status,
       src: null,
@@ -1857,30 +1969,15 @@ export function buildMuseumWorld(
       videoHeight: 0,
       error: null,
     };
+    applyScreenStandby(rt);
     emitMediaState();
   }
 
   async function toggleMediaPlay(exhibitId = primaryScreenId) {
     const rt = screensMap.get(exhibitId);
-    if (!rt || !rt.status.src) return;
-    if (rt.videoEl.paused) {
-      try {
-        await rt.videoEl.play();
-      } catch {
-        rt.videoEl.muted = true;
-        try {
-          await rt.videoEl.play();
-        } catch {
-          rt.status = {
-            ...rt.status,
-            error: 'Browser blocked playback; try clicking Play again.',
-          };
-          emitMediaState();
-        }
-      }
-    } else {
-      rt.videoEl.pause();
-    }
+    if (!rt?.status.src || !mediaNearby) return;
+    rt.wantsPlayback = rt.videoEl.paused;
+    await syncPlayback(rt);
   }
 
   function setMediaMuted(
@@ -2089,6 +2186,10 @@ export function buildMuseumWorld(
         rt.videoTex = null;
       }
     });
+    screensMap.forEach((rt) => {
+      rt.poster?.dispose();
+      rt.handle.standbyTexture.dispose();
+    });
     screensMap.clear();
     mediaListeners.clear();
     envTex.dispose();
@@ -2121,6 +2222,9 @@ export function buildMuseumWorld(
     colliders,
     rotatingArtifacts,
     waterUniforms,
+    setBalancedGlass,
+    updatePaintingLights,
+    setMediaNearby,
     setLightingPreset,
     updateArtworkImage,
     swapArtifactVariant,

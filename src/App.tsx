@@ -130,6 +130,15 @@ export default function App() {
   const [exhibits, setExhibits] = useState<ExhibitItem[]>(loadSavedExhibits);
   const [activeRoom, setActiveRoom] = useState<RoomId>('rotunda');
   const [navigationMode, setNavigationMode] = useState<NavigationMode>('walk');
+  const [balancedGlass, setBalancedGlass] = useState(() => {
+    try { return localStorage.getItem('pavilion_glass_quality') !== 'detailed'; }
+    catch { return true; }
+  });
+  const changeGlassQuality = (balanced: boolean) => {
+    setBalancedGlass(balanced);
+    try { localStorage.setItem('pavilion_glass_quality', balanced ? 'balanced' : 'detailed'); }
+    catch { /* Storage may be unavailable in private browsing. */ }
+  };
   const [lightingPreset, setLightingPreset] =
     useState<LightingPreset>('twilight');
   const [selectedExhibitId, setSelectedExhibitId] = useState<string | null>(
@@ -606,6 +615,7 @@ export default function App() {
               ref={viewportRef}
               onReady={handleViewportReady}
               navigationMode={navigationMode}
+              balancedGlass={balancedGlass}
               lightingPreset={lightingPreset}
               allowExhibitSelection={appMode !== 'guided_walkthrough'}
               onSelectExhibit={handleSelectExhibit}
@@ -633,6 +643,8 @@ export default function App() {
             onToggleHud={() => setHudCollapsed((v) => !v)}
             onSelectRoom={handleSelectRoom}
             onChangeNavMode={setNavigationMode}
+            balancedGlass={balancedGlass}
+            onChangeGlassQuality={changeGlassQuality}
             onChangeLighting={setLightingPreset}
             onSelectExhibit={handleSelectExhibit}
             onSelectCatalogExhibit={handleSelectCatalogExhibit}

@@ -41,6 +41,7 @@ export interface MuseumViewportHandle {
 
 interface MuseumViewportProps {
   navigationMode: NavigationMode;
+  balancedGlass: boolean;
   lightingPreset: LightingPreset;
   onReady: () => void;
   allowExhibitSelection?: boolean;
@@ -140,6 +141,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
   function MuseumViewport(
     {
       navigationMode,
+      balancedGlass,
       lightingPreset,
       onReady,
       allowExhibitSelection = true,
@@ -198,6 +200,10 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       lastX: 0,
       lastY: 0,
     });
+
+    useEffect(() => {
+      worldRef.current?.setBalancedGlass(balancedGlass);
+    }, [balancedGlass]);
 
     useEffect(() => {
       worldRef.current?.setLightingPreset(lightingPreset);
@@ -412,6 +418,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       controls.addEventListener('start', handleControlStart);
 
       const world = buildMuseumWorld(renderer, isSoftwareGl);
+      world.setBalancedGlass(balancedGlass);
+      world.setLightingPreset(lightingPreset);
       worldRef.current = world;
       const unsubscribeMedia = world.subscribeMediaState((state) => {
         callbacksRef.current.onMediaStateChange?.(state);
@@ -421,6 +429,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       const keys: Record<string, boolean> = {};
       const onKeyDown = (e: KeyboardEvent) => {
         if (
+          document.activeElement?.tagName === 'SELECT' ||
           document.activeElement?.tagName === 'INPUT' ||
           document.activeElement?.tagName === 'TEXTAREA'
         ) {
@@ -612,7 +621,9 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       let compileTimer = 0;
       let disposed = false;
       const clock = new THREE.Clock();
-      let lastRoomCheck = 0;
+      let firstFrame = true;
+      let mediaInRange = false;
+      let lastRoomCheck = -Infinity;
       let currentReportedRoom: RoomId = 'rotunda';
 
       function afterDraw(cb: () => void) {
@@ -739,12 +750,20 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           controls.update();
         }
 
+        const probePos = navModeRef.current === 'walk' ? camera.position : controls.target;
+        const destination = transitionRef.current.active ? transitionRef.current.target : probePos;
+        if (!firstFrame) world.loadNearbyModels(destination.x, destination.z);
+        firstFrame = false;
+
         // Periodically detect active space for HUD
         if (elapsed - lastRoomCheck > 0.25) {
           lastRoomCheck = elapsed;
-          const probePos =
-            navModeRef.current === 'walk' ? camera.position : controls.target;
-          world.loadNearbyModels(probePos.x, probePos.z);
+          world.updatePaintingLights(camera);
+          // Start in the approach corridor; the wider exit threshold avoids doorway chatter.
+          const margin = mediaInRange ? 2 : 0;
+          const nearRoom = (p: THREE.Vector3) => p.x >= 19 - margin && p.x <= 33 + margin && Math.abs(p.z) <= 6 + margin;
+          mediaInRange = nearRoom(camera.position) || nearRoom(probePos);
+          world.setMediaNearby(mediaInRange);
           const detected = resolveRoomFromPosition(probePos.x, probePos.z);
           if (detected !== currentReportedRoom) {
             currentReportedRoom = detected;
