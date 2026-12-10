@@ -256,42 +256,49 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   };
 
   return (
-    <div data-walkthrough={walkthroughMode} className="pavilion-hud pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
+    <div
+      data-walkthrough={walkthroughMode}
+      className={`pavilion-hud pointer-events-none fixed inset-0 z-20 flex flex-col ${
+        walkthroughMode ? 'justify-end' : 'justify-between'
+      }`}
+    >
       {/* Minimal Top-Left Museum Title & Location Readout */}
-      <header className="flex items-start justify-between p-4 sm:p-5">
-        <div
-          className="pointer-events-auto px-4 py-2.5 rounded-lg border border-stone-700/70 text-stone-100 shadow-lg"
-          style={{ backgroundColor: 'rgba(22, 20, 18, 0.9)' }}
-        >
-          <div className="flex items-center gap-3">
-            <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-stone-50 whitespace-nowrap">
-              Souare-Gutierrez Pavilion
-            </h1>
-            <span className="h-4 w-px bg-stone-700" aria-hidden="true" />
-            <div className="text-xs text-stone-300 flex items-center gap-1.5 whitespace-nowrap">
-              <span className="font-medium text-slate-200/90">{currentRoom.code}</span>
-              <span aria-hidden="true">·</span>
-              <span>{currentRoom.name}</span>
-              <span className="hidden sm:inline" aria-hidden="true">
-                ·
-              </span>
-              <span className="hidden sm:inline text-stone-400">
-                {currentRoom.environment}
-              </span>
+      {!walkthroughMode && (
+        <header className="flex items-start justify-between p-4 sm:p-5">
+          <div
+            className="pointer-events-auto px-4 py-2.5 rounded-lg border border-stone-700/70 text-stone-100 shadow-lg"
+            style={{ backgroundColor: 'rgba(22, 20, 18, 0.9)' }}
+          >
+            <div className="flex items-center gap-3">
+              <h1 className="font-display text-xl sm:text-2xl font-semibold tracking-tight text-stone-50 whitespace-nowrap">
+                Souare-Gutierrez Pavilion
+              </h1>
+              <span className="h-4 w-px bg-stone-700" aria-hidden="true" />
+              <div className="text-xs text-stone-300 flex items-center gap-1.5 whitespace-nowrap">
+                <span className="font-medium text-slate-200/90">{currentRoom.code}</span>
+                <span aria-hidden="true">·</span>
+                <span>{currentRoom.name}</span>
+                <span className="hidden sm:inline" aria-hidden="true">
+                  ·
+                </span>
+                <span className="hidden sm:inline text-stone-400">
+                  {currentRoom.environment}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
 
-        {onReturnToLanding && (
-          <button
-            type="button"
-            onClick={onReturnToLanding}
-            className="pointer-events-auto px-3.5 py-2.5 rounded-lg border border-stone-700/70 bg-stone-900/90 text-xs font-medium text-stone-200 hover:bg-stone-800 transition-colors shadow-lg flex items-center gap-2"
-          >
-            Home
-          </button>
-        )}
-      </header>
+          {onReturnToLanding && (
+            <button
+              type="button"
+              onClick={onReturnToLanding}
+              className="pointer-events-auto px-3.5 py-2.5 rounded-lg border border-stone-700/70 bg-stone-900/90 text-xs font-medium text-stone-200 hover:bg-stone-800 transition-colors shadow-lg flex items-center gap-2"
+            >
+              Home
+            </button>
+          )}
+        </header>
+      )}
 
       {/* Catalog Drawer (Left Side, Only When Opened) */}
       {catalogOpen && (
@@ -624,7 +631,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       )}
 
       {/* Bottom Dock Container (Centered, Collapsible, Zero Viewport Clutter) */}
-      <div className="gallery-dock flex flex-col items-center pb-4 px-3 gap-2">
+      <div className="gallery-dock flex flex-col items-center pb-0 px-3 gap-1">
         {hoveredExhibit && !selectedExhibit && (
             <div
               className="pointer-events-none px-3.5 py-1.5 rounded-md border border-stone-700/70 text-xs text-stone-200 shadow-md"
@@ -650,32 +657,30 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
         {/* Collapse / Expand Drawer Handle */}
         <div className="pointer-events-auto flex flex-col items-center">
-          {!walkthroughMode && (
-            <button
-              type="button"
-              onClick={onToggleHud}
-              aria-expanded={!hudCollapsed}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-t-md border border-b-0 border-stone-700/80 text-[11px] font-medium text-stone-300 hover:text-stone-100 transition-colors whitespace-nowrap"
-              style={{ backgroundColor: 'rgba(22, 20, 18, 0.92)' }}
-            >
-              {hudCollapsed ? (
-                <>
-                  <ChevronUp className="w-3.5 h-3.5" />
-                  Show Controls
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="w-3.5 h-3.5" />
-                  Hide Controls
-                </>
-              )}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onToggleHud}
+            aria-expanded={!hudCollapsed}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-t-md border border-b-0 border-stone-700/80 text-[11px] font-medium text-stone-300 hover:text-stone-100 transition-colors whitespace-nowrap"
+            style={{ backgroundColor: 'rgba(22, 20, 18, 0.92)' }}
+          >
+            {hudCollapsed ? (
+              <>
+                <ChevronUp className="w-3.5 h-3.5" />
+                Show Controls
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3.5 h-3.5" />
+                Hide Controls
+              </>
+            )}
+          </button>
 
-          {(!hudCollapsed || walkthroughMode) && (
+          {!hudCollapsed && (
             <nav
               aria-label="Gallery navigation and controls"
-              className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-3 py-2 rounded-xl border border-stone-700/80 shadow-2xl max-w-[min(960px,96vw)]"
+              className="museum-scroll flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-3 py-2 rounded-xl border border-stone-700/80 shadow-2xl max-w-[min(960px,96vw)]"
               style={{ backgroundColor: 'rgba(22, 20, 18, 0.94)' }}
             >
               {/* Space Presets */}
@@ -746,19 +751,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               {!walkthroughMode && (
                 <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
               )}
-
-              <label className="flex shrink-0 items-center gap-1 rounded-lg border border-stone-800 bg-stone-900 px-2 py-1 text-xs text-stone-200">
-                Glass
-                <select
-                  className="bg-stone-900 py-1"
-                  aria-label="Glass quality"
-                  value={balancedGlass ? 'balanced' : 'detailed'}
-                  onChange={(event) => onChangeGlassQuality(event.target.value === 'balanced')}
-                >
-                  <option value="balanced">Balanced</option>
-                  <option value="detailed">Detailed</option>
-                </select>
-              </label>
 
               {/* Lighting Presets */}
               <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">
@@ -864,7 +856,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-2 flex items-center justify-center bg-stone-950 max-h-[calc(92vh-3.5rem)] overflow-auto">
+            <div className="museum-scroll p-2 flex items-center justify-center bg-stone-950 max-h-[calc(92vh-3.5rem)] overflow-auto">
               <img
                 src={lightboxImage.url}
                 alt={lightboxImage.alt}
