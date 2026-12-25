@@ -1,3 +1,4 @@
+import { useMobileLayout } from '../utils/mobileOrientation';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Home, Maximize2, X } from 'lucide-react';
 import guideImage from '../images/curator.png';
@@ -94,6 +95,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
   onExitTour,
   onReturnToLanding,
 }) => {
+  const mobile = useMobileLayout();
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const detailsPanelRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -232,10 +234,18 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
       </section>
 
       <aside
-        className="tour-guide pointer-events-none absolute bottom-0 right-4 z-30 flex flex-col items-end gap-1 sm:bottom-0 sm:right-6"
+        className={mobile ? "tour-guide pointer-events-none absolute bottom-0 right-4 z-30 flex flex-col items-end gap-1 sm:bottom-0 sm:right-6" : `pointer-events-none absolute bottom-4 right-4 flex w-[min(calc(100vw-2rem),360px)] items-end sm:bottom-0 sm:right-0 ${
+          currentRoom.id === 'media_room'
+            ? 'sm:flex-col sm:gap-3'
+            : 'sm:w-[min(60vw,640px)] sm:flex-row sm:justify-end sm:gap-2'
+        }`}
       >
         <div
-          className="tour-speech museum-scroll pointer-events-auto w-[min(calc(100vw-2rem),340px)] rounded-2xl border border-white/20 bg-stone-950/85 p-4 shadow-2xl backdrop-blur-xl sm:w-[min(30vw,320px)]"
+          className={mobile ? "tour-speech museum-scroll pointer-events-auto w-[min(calc(100vw-2rem),340px)] rounded-2xl border border-white/20 bg-stone-950/85 p-4 shadow-2xl backdrop-blur-xl sm:w-[min(30vw,320px)]" : `pointer-events-auto w-full rounded-2xl border border-white/20 bg-stone-950/75 p-4 shadow-xl backdrop-blur-xl sm:w-[min(30vw,300px)] ${
+            currentRoom.id === 'media_room'
+              ? 'sm:translate-y-[50px]'
+              : 'sm:mb-3 sm:shrink-0 sm:translate-x-[78px] sm:-translate-y-20'
+          }`}
         >
           <p className="text-xs leading-5 text-stone-200">
             {curatorNarration}
@@ -275,7 +285,9 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
           </div>
         </div>
         <div
-          className="tour-portrait pointer-events-auto hidden h-[min(28vh,220px)] w-[min(20vw,200px)] sm:block"
+          className={mobile ? "tour-portrait pointer-events-auto hidden h-[min(28vh,220px)] w-[min(20vw,200px)] sm:block" : `hidden h-[min(46vh,360px)] w-[min(26vw,270px)] sm:block ${
+            currentRoom.id === 'media_room' ? '' : 'shrink-0'
+          }`}
         >
           <img
             src={guideImage}

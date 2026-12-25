@@ -1,3 +1,4 @@
+import { mobileLayout } from './utils/mobileOrientation';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { WalkInput } from './components/WalkPad';
 import type { MuseumViewportHandle } from './components/MuseumViewport';
@@ -151,8 +152,13 @@ export default function App() {
     string | null
   >(null);
   const [hudCollapsed, setHudCollapsed] = useState(() =>
-    window.matchMedia('(any-pointer: coarse), (max-width: 640px)').matches
+    mobileLayout.matches
   );
+  useEffect(() => {
+    const resetControls = () => setHudCollapsed(mobileLayout.matches);
+    mobileLayout.addEventListener('change', resetControls);
+    return () => mobileLayout.removeEventListener('change', resetControls);
+  }, []);
   const [appMode, setAppMode] = useState<
     'landing' | 'free_roam' | 'guided_walkthrough' | 'artifact_catalog'
   >('landing');
@@ -395,7 +401,7 @@ export default function App() {
     (id: string | null) => {
       setSelectedExhibitId(id);
       if (!id) return;
-      if (window.matchMedia('(orientation: landscape) and (pointer: coarse)').matches) {
+      if (mobileLayout.matches) {
         setHudCollapsed(true);
       }
       const target = exhibits.find((e) => e.id === id);

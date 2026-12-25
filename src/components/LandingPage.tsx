@@ -1,3 +1,4 @@
+import { useMobileLayout } from '../utils/mobileOrientation';
 import React, { useState } from 'react';
 import guideImage from '../images/curator.png';
 import { RoomId, ROOMS } from '../types/museum';
@@ -57,6 +58,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onSelectMode,
   onSelectRoomAndGuide,
 }) => {
+  const mobile = useMobileLayout();
   const [activeSpeechIndex, setActiveSpeechIndex] = useState(0);
   const [activeHighlight, setActiveHighlight] = useState(0);
   const feature = highlights[activeHighlight];
@@ -73,8 +75,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         aria-hidden="true"
       />
 
-      <header className="absolute inset-x-0 top-0 z-10 flex items-center justify-start px-3 py-2.5 sm:px-5 sm:py-3">
-        <div className="flex items-center gap-2.5 rounded-lg border border-white/15 bg-stone-950/35 px-3 py-1.5 backdrop-blur-md">
+      <header className={mobile ? "absolute inset-x-0 top-0 z-10 flex items-center justify-start px-3 py-2.5 sm:px-5 sm:py-3" : "absolute inset-x-0 top-0 z-10 flex items-center justify-start px-5 py-4 sm:px-8"}>
+        <div className={mobile ? "flex items-center gap-2.5 rounded-lg border border-white/15 bg-stone-950/35 px-3 py-1.5 backdrop-blur-md" : "flex items-center gap-2.5 rounded-lg border border-white/15 bg-stone-950/35 px-3 py-2 backdrop-blur-md"}>
           <span className="font-display text-base font-semibold tracking-wide sm:text-lg">
             Souare-Gutierrez Pavilion
           </span>
@@ -83,7 +85,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </header>
 
       <main className="pointer-events-none absolute inset-0">
-        <section className="pointer-events-auto museum-scroll absolute left-4 top-[max(4.25rem,calc(50%+1.5rem))] max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-2rem)] -translate-y-1/2 overflow-y-auto rounded-[18px] border border-white/45 bg-stone-500/45 p-3 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:left-[clamp(24px,15vw,190px)] sm:w-[min(44vw,560px)] sm:p-4">
+        <section className={mobile ? "pointer-events-auto museum-scroll absolute left-4 top-[max(4.25rem,calc(50%+1.5rem))] max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-2rem)] -translate-y-1/2 overflow-y-auto rounded-[18px] border border-white/45 bg-stone-500/45 p-3 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:left-[clamp(24px,15vw,190px)] sm:w-[min(44vw,560px)] sm:p-4" : "pointer-events-auto museum-scroll absolute left-4 top-[52%] max-h-[calc(100dvh-92px)] w-[calc(100vw-2rem)] -translate-y-1/2 overflow-y-auto rounded-[18px] border border-white/45 bg-stone-500/45 p-3 shadow-2xl shadow-black/40 backdrop-blur-2xl sm:left-[clamp(24px,15vw,190px)] sm:w-[min(44vw,560px)] sm:p-4"}>
           <div className="featured-work relative h-[clamp(165px,31vh,245px)] overflow-hidden rounded-[14px] border border-white/25 bg-stone-900">
             <img
               src={feature.image}
@@ -190,8 +192,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
         </section>
 
-        <aside className="landing-guide pointer-events-none absolute bottom-0 right-3 hidden h-[min(44vh,380px)] w-[min(31vw,340px)] flex-col items-end justify-end sm:right-4 md:flex">
-          <div className="guide-speech museum-scroll pointer-events-auto absolute bottom-full right-0 z-20 mb-2 w-[min(30vw,320px)] rounded-2xl border border-white/25 bg-stone-800/75 p-4 shadow-2xl backdrop-blur-xl">
+        <aside className={mobile ? "landing-guide pointer-events-none absolute bottom-0 right-3 hidden h-[min(44vh,380px)] w-[min(31vw,340px)] flex-col items-end justify-end sm:right-4 md:flex" : "pointer-events-none absolute bottom-0 right-[2vw] hidden h-[min(56vh,480px)] w-[min(31vw,350px)] flex-col items-center justify-end md:flex"}>
+          <div className={mobile ? "guide-speech museum-scroll pointer-events-auto absolute bottom-full right-0 z-20 mb-2 w-[min(30vw,320px)] rounded-2xl border border-white/25 bg-stone-800/75 p-4 shadow-2xl backdrop-blur-xl" : "pointer-events-auto absolute bottom-[58%] right-[18%] z-0 w-[min(34vw,340px)] rounded-2xl border border-white/25 bg-stone-800/75 p-4 shadow-2xl backdrop-blur-xl"}>
             <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/80">
               Welcome to the pavilion
             </div>

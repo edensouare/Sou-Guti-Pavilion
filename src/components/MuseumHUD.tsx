@@ -1,3 +1,4 @@
+import { useMobileLayout } from '../utils/mobileOrientation';
 import React, { useEffect, useState } from 'react';
 import {
   ChevronDown,
@@ -179,6 +180,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   initialCatalogOpen,
   onReturnToLanding,
 }) => {
+  const mobile = useMobileLayout();
   const [catalogOpen, setCatalogOpen] = useState(initialCatalogOpen ?? false);
   const [catalogFilter, setCatalogFilter] = useState<RoomId | 'all'>('all');
   const [lightboxImage, setLightboxImage] = useState<{
@@ -360,7 +362,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    if (window.matchMedia('(max-width: 767px), (max-height: 520px)').matches) setCatalogOpen(false);
+                    if (mobile) setCatalogOpen(false);
                     onSelectCatalogExhibit(item.id);
                   }}
                   className={`w-full text-left px-4 py-3 transition-colors hover:bg-stone-800/70 ${
@@ -630,7 +632,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       )}
 
       {/* Bottom Dock Container (Centered, Collapsible, Zero Viewport Clutter) */}
-      <div className="gallery-dock flex flex-col items-center pb-0 px-3 gap-1">
+      <div className={`gallery-dock flex flex-col items-center px-3 ${mobile ? 'pb-0 gap-1' : 'pb-4 gap-2'}`}>
         {hoveredExhibit && !selectedExhibit && (
             <div
               className="pointer-events-none px-3.5 py-1.5 rounded-md border border-stone-700/70 text-xs text-stone-200 shadow-md"
@@ -656,7 +658,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
         {/* Collapse / Expand Drawer Handle */}
         <div className="pointer-events-auto flex flex-col items-center">
-          <button
+          {(mobile || !walkthroughMode) && <button
             type="button"
             onClick={onToggleHud}
             aria-expanded={!hudCollapsed}
@@ -674,9 +676,9 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 Hide Controls
               </>
             )}
-          </button>
+          </button>}
 
-          {!hudCollapsed && (
+          {(!hudCollapsed || (!mobile && walkthroughMode)) && (
             <nav
               aria-label="Gallery navigation and controls"
               className="museum-scroll flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-3 py-2 rounded-xl border border-stone-700/80 shadow-2xl max-w-[min(960px,96vw)]"
