@@ -302,6 +302,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
 
       {lightboxOpen && artworkImage && (
         <div
+          data-pavilion-lightbox=""
           className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
           onClick={() => setLightboxOpen(false)}
         >

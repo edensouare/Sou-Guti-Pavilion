@@ -1,3 +1,4 @@
+import { wallIndex } from '../src/three/wallIndex';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { PortalView } from '../src/three/portals';
@@ -42,5 +43,22 @@ assert.equal(resolution.ratio(2,true), 0.7);
 for (let i=0; i<1100; i++) resolution.sample(16);
 assert(resolution.ratio(2,true) > 1);
 chooseQuality('Performance');
-assert.equal(resolution.ratio(2,true), 0.8);
+assert.equal(resolution.ratio(2,true), 1);
+assert.equal(resolution.ratio(3,false,844*390), 1.5);
+assert.equal(resolution.ratio(1,false,844*390), 1);
+assert.equal(resolution.ratio(2,false,1920*1080), 1);
+assert.equal(new Resolution(false).ratio(2,false,800*600), 1.25);
+
+const walls = Array.from({length: 32}, (_, i) => {
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(1, 3, 1));
+  wall.position.set(i % 8 - 4, 0, -2 - 2 * Math.floor(i / 8));
+  return wall;
+});
+const nearestWall = wallIndex(walls);
+for (const far of [1, 4, 20]) {
+  for (let i = -24; i <= 24; i++) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(i, 0, -8).normalize(), 0, far);
+    assert.equal(nearestWall(ray), ray.intersectObjects(walls, false)[0]?.distance ?? Infinity);
+  }
+}
 console.log('Pavilion performance checks passed');

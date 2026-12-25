@@ -1,3 +1,4 @@
+import { wallIndex } from '../three/wallIndex';
 import {
   forwardRef,
   type RefObject,
@@ -22,7 +23,7 @@ import { AABBCollider, buildMuseumWorld, MuseumWorld } from '../three/museumScen
 import { activeModelLoads } from '../three/models';
 import { lightingBudget } from '../three/lightingBudget';
 import { PortalView } from '../three/portals';
-import { Resolution, quality } from '../utils/graphics';
+import { Resolution, quality, limits } from '../utils/graphics';
 import { mobileLayout, uprightTouchScreen } from '../utils/mobileOrientation';
 import type { WalkInput } from './WalkPad';
 
@@ -53,6 +54,7 @@ interface MuseumViewportProps {
   balancedGlass: boolean;
   lightingPreset: LightingPreset;
   onReady: () => void;
+  active: boolean;
   entryTime: number;
   onStage: (message: string) => void;
   upcoming?: ExhibitItem;
@@ -157,7 +159,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       touchKeys,
       balancedGlass,
       lightingPreset,
-      onReady, onStage, upcoming, startRoom, entryTime,
+      onReady, onStage, upcoming, startRoom, entryTime, active,
       allowExhibitSelection = true,
       onSelectExhibit,
       onRoomDetected,
@@ -167,6 +169,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
     },
     ref
   ) {
+    const activeRef = useRef(active);
+    activeRef.current = active;
     const nextRef = useRef(upcoming);
     nextRef.current = upcoming;
     const detailRef = useRef<HTMLSpanElement>(null);
@@ -261,6 +265,20 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         controls.target.y = THREE.MathUtils.clamp(controls.target.y, 0.4, 3.8);
       }
     }, [navigationMode]);
+
+    useEffect(() => {
+      if (active) return;
+      transitionRef.current.active = false;
+      worldRef.current?.setMediaNearby(false);
+      worldRef.current?.setHoveredExhibit(null);
+      const camera = cameraRef.current;
+      const controls = controlsRef.current;
+      if (camera && controls) {
+        camera.position.set(...ROOMS[0].cameraPosition);
+        controls.target.set(...ROOMS[0].cameraTarget);
+        controls.update();
+      }
+    }, [active]);
 
     useImperativeHandle(ref, () => ({
       focusRoom(roomId: RoomId) {
@@ -392,7 +410,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         resolution.ratio(window.devicePixelRatio, true)
       );
       renderer.setSize(container.clientWidth, container.clientHeight);
-      renderer.shadowMap.enabled = !isSoftwareGl && quality !== 'Performance' && (!compact || quality === 'High');
+      renderer.shadowMap.enabled = !limits.noShadows && !isSoftwareGl && quality !== 'Performance' && (!compact || quality === 'High');
       renderer.shadowMap.autoUpdate = quality === 'High';
       renderer.shadowMap.needsUpdate = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -445,6 +463,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       const world = buildMuseumWorld(renderer, isSoftwareGl, compact);
       world.setBalancedGlass(balancedGlass);
       world.setLightingPreset(lightingPreset);
+      const nearestWall = wallIndex(world.occluders);
       const updateLights = lightingBudget(world.scene, compact);
       updateLights(camera, quality === 'High');
       worldRef.current = world;
@@ -462,7 +481,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         ) {
           return;
         }
-        if (uprightTouchScreen.matches) return;
+        if (!activeRef.current || uprightTouchScreen.matches) return;
         keys[e.code] = true;
         if (
           navModeRef.current === 'walk' &&
@@ -529,8 +548,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
 
         _occlusionRaycaster.setFromCamera(_pointer, camera);
         _occlusionRaycaster.far = hits[0].distance + 0.03;
-        const wallHits = _occlusionRaycaster.intersectObjects(world.occluders, false);
-        const nearestWallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
+        const nearestWallDist = nearestWall(_occlusionRaycaster);
 
         for (let i = 0; i < hits.length; i++) {
           if (hits[i].distance <= nearestWallDist + 0.02) {
@@ -565,6 +583,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       };
 
       const onPointerMove = (e: PointerEvent) => {
+        if (!activeRef.current) return;
         const tracking = activePointer === e.pointerId;
         if (tracking && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 6) canTap = false;
         if (tracking && navModeRef.current === 'walk' && walkStateRef.current.dragging) {
@@ -684,8 +703,13 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       let firstPaint = 0;
       let lastStats = performance.now();
       let lastMotion = lastStats;
+      const travel = new THREE.Vector3();
+      const ahead = new THREE.Vector3();
+      let lastVideoFrame = -1;
+      let lastDetail = 0;
       let lastRender = 0;
       let lastScale = 0;
+      let scaledForMotion = true;
       let lastShadow = 0;
       let lastLoad = 0;
       let loadingSince = 0;
@@ -723,7 +747,11 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       function tick() {
         if (disposed) return;
 
-        if (document.hidden || uprightTouchScreen.matches) {
+        if (!activeRef.current || document.hidden || uprightTouchScreen.matches ||
+            document.querySelector('[data-pavilion-lightbox]')) {
+          resetInput();
+          lastMotion = performance.now();
+          lastRender = 0;
           lastStats = performance.now();
           frames = 0;
           world.setMediaNearby(false);
@@ -736,12 +764,18 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         const now = performance.now();
         const moving = now - lastMotion < 550 || transitionRef.current.active;
         // Keep input polling responsive. Only slow down quiet indoor views.
-        if (!moving && !mediaInRange && currentReportedRoom !== 'courtyard' &&
-            now - lastRender < 1000 / 30 - 1 && !isSoftwareGl) {
+        if ((limits.capFrames || (!moving && !mediaInRange && currentReportedRoom !== 'courtyard')) &&
+            now - lastRender < 1000 / 30 - 1 && (limits.capFrames || !isSoftwareGl)) {
           frameId = requestAnimationFrame(tick);
           return;
         }
-        if (moving && lastRender) resolution.sample(now - lastRender);
+        if (!moving && mediaInRange && currentReportedRoom === 'media_room' && !isSoftwareGl &&
+            now-lastRender < 100 && lastVideoFrame === world.videoFrame()) {
+          frameId = requestAnimationFrame(tick);
+          return;
+        }
+        lastVideoFrame = world.videoFrame();
+        if (moving && lastRender && !limits.capFrames) resolution.sample(now - lastRender);
         lastRender = now;
         const dt = Math.min(clock.getDelta(), 0.05);
         const elapsed = clock.elapsedTime;
@@ -853,6 +887,9 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           1 - Math.abs(camera.quaternion.dot(lastRotation)) > 1e-8;
         if (changed || firstFrame) {
           lastMotion = now;
+          if (!firstFrame && camera.position.distanceToSquared(lastPos) > 1e-7) {
+            travel.subVectors(camera.position, lastPos).normalize();
+          } else travel.set(0,0,0);
           lastPos.copy(camera.position);
           lastRotation.copy(camera.quaternion);
         }
@@ -863,17 +900,22 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         }
         if (!firstFrame && now - lastLoad >= (compact ? 65 : 35)) {
           lastLoad = now;
-          const pending = world.loadNearbyModels(destination.x, destination.z, nextRef.current) || activeModelLoads > 0;
+          ahead.copy(destination);
+          if (moving && navModeRef.current === 'walk') ahead.addScaledVector(travel, 3.5);
+          const pending = world.loadNearbyModels(destination.x, destination.z, nextRef.current, ahead) || activeModelLoads > 0;
           if (pending && !loadingSince) loadingSince = now;
           if (!pending) loadingSince = 0;
           if (detailRef.current) detailRef.current.hidden = !loadingSince || now - loadingSince < 300;
         }
-        if (now - lastScale > 1100 || lastQuality !== quality) {
+        const inMotion = moving || changed;
+        if (now - lastScale > 1100 || lastQuality !== quality ||
+            (quality === 'Performance' && scaledForMotion !== inMotion)) {
+          scaledForMotion = inMotion;
           lastScale = now;
           lastQuality = quality;
-          const ratio = resolution.ratio(window.devicePixelRatio, moving);
+          const ratio = resolution.ratio(window.devicePixelRatio, inMotion, canvas.clientWidth * canvas.clientHeight);
           if (Math.abs(renderer.getPixelRatio() - ratio) > 0.04) renderer.setPixelRatio(ratio);
-          renderer.shadowMap.enabled = !isSoftwareGl && quality !== 'Performance' && (!compact || quality === 'High');
+          renderer.shadowMap.enabled = !limits.noShadows && !isSoftwareGl && quality !== 'Performance' && (!compact || quality === 'High');
           renderer.shadowMap.autoUpdate = quality === 'High';
         }
         if (now - lastShadow > 500 && renderer.shadowMap.enabled) {
@@ -898,6 +940,10 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           }
         }
 
+        if (now - lastDetail > 250) {
+          world.updateDetail(camera, now);
+          lastDetail = now;
+        }
         world.updateSpatialAudio(camera.position.x, camera.position.z);
 
         renderer.render(world.scene, camera);

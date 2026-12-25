@@ -1887,10 +1887,19 @@ const galleryPreviews: Record<string, string> = {
   "/assets/vault/paint-west-w.jpg": "/assets/gallery/vault-paint-west-w.webp"
 };
 
-export function loadCustomImageTexture(
+export async function loadCustomImageTexture(
   imageUrl: string,
-  maxAnisotropy: number
+  maxAnisotropy: number,
+  gallery?: (path: string) => Promise<THREE.Texture | null>
 ): Promise<THREE.Texture> {
+  if (gallery && galleryPreviews[imageUrl]) {
+    const texture = await gallery(galleryPreviews[imageUrl]);
+    if (texture) {
+      texture.anisotropy = maxAnisotropy;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+  }
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';

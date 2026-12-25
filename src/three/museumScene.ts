@@ -1,3 +1,5 @@
+import { galleryGPU } from './galleryGPU';
+import { clearModelCache } from './models';
 import { batchStaticParts } from './staticBatches';
 import * as THREE from 'three';
 import { assetUrl } from '../utils/assets';
@@ -94,7 +96,9 @@ export interface MuseumWorld {
   setMediaVolume: (volume: number, exhibitId?: string) => void;
   setMediaLoop: (loop: boolean, exhibitId?: string) => void;
   seekMedia: (timeSec: number, exhibitId?: string) => void;
-  loadNearbyModels: (x: number, z: number, next?: ExhibitItem) => boolean;
+  loadNearbyModels: (x: number, z: number, next?: ExhibitItem, ahead?: THREE.Vector3) => boolean;
+  videoFrame: () => number;
+  updateDetail: (camera: THREE.Camera, now: number) => void;
   showRooms: (visible: Set<RoomId>) => void;
   updateSpatialAudio: (camX: number, camZ: number) => void;
   getMediaState: () => MediaPlayerState;
@@ -136,7 +140,9 @@ export function buildMuseumWorld(
   const gardenDetails = new THREE.Group();
   scene.add(gardenDetails);
   const proxies = new Map<THREE.Object3D, RoomId>();
+  const furniture = new Map<THREE.Object3D, RoomId>();
   function showRooms(visible: Set<RoomId>) {
+    for (const [object, room] of furniture) object.visible = visible.has(room);
     gardenDetails.visible = visible.has('courtyard');
     for (const entry of exhibitsMap.values()) {
       // Avoid changing the number of lights and recompiling materials at doors.
@@ -146,16 +152,17 @@ export function buildMuseumWorld(
     clickables.length = 0;
     for (const [proxy, room] of proxies) if (visible.has(room)) clickables.push(proxy);
   }
-  function loadNearbyModels(x: number, z: number, next?: ExhibitItem) {
+  function loadNearbyModels(x: number, z: number, next?: ExhibitItem, ahead?: THREE.Vector3) {
     let nearest: { x: number; z: number; load: () => void } | undefined;
     let bestDistance = Infinity;
     for (const model of pendingModels) {
       let distance = (x - model.x) ** 2 + (z - model.z) ** 2;
+      if (ahead) distance = Math.min(distance, 4 + (ahead.x-model.x)**2 + (ahead.z-model.z)**2);
       // From inside the courtyard, fill the far garden after the nearest displays.
       const inGarden = z < -7 && model.z < -7;
       if (!inGarden && distance > 14 * 14) {
         if (!next || Math.hypot(next.position[0] - model.x, next.position[2] - model.z) > 0.3) continue;
-        distance = 1e4;
+        distance = 36;
       }
       if (distance > bestDistance) continue;
       nearest = model;
@@ -192,7 +199,9 @@ export function buildMuseumWorld(
   }
 
   const contactShadowTex = createContactShadowTexture();
+  const gpu = galleryGPU(renderer, compact);
   const assets: SharedModelAssets = {
+    gallery: gpu.load,
     contactShadowTex,
     maxAnisotropy,
     isSoftwareGl,
@@ -611,6 +620,7 @@ export function buildMuseumWorld(
   projectorUnit.position.set(22.55, 3.82, -0.45);
   projectorUnit.rotation.y = midAngle;
   scene.add(projectorUnit);
+  furniture.set(projectorUnit, 'media_room');
 
   const mediaBenchX = midCx - 2.05 * midCos;
   const mediaBenchZ = midCz + 2.05 * midSin;
@@ -618,6 +628,7 @@ export function buildMuseumWorld(
   mediaBench.position.set(mediaBenchX, 0, mediaBenchZ);
   mediaBench.rotation.y = Math.PI / 2 + midAngle;
   scene.add(mediaBench);
+  furniture.set(mediaBench, 'media_room');
   colliders.push({
     minX: 0,
     maxX: 0,
@@ -637,6 +648,7 @@ export function buildMuseumWorld(
   mediaRearBench.position.set(28.15, 0, 0);
   mediaRearBench.rotation.y = Math.PI / 2;
   scene.add(mediaRearBench);
+  furniture.set(mediaRearBench, 'media_room');
   colliders.push({ minX: 27.77, maxX: 28.53, minZ: -0.88, maxZ: 0.88 });
 
   // North facade walls with central 6.4m Gothic portico
@@ -750,11 +762,13 @@ export function buildMuseumWorld(
   const eastBench = createGalleryBench(assets);
   eastBench.position.set(14, 0, 3.8);
   scene.add(eastBench);
+  furniture.set(eastBench, 'east_salon');
   colliders.push({ minX: 12.8, maxX: 15.2, minZ: 3.3, maxZ: 4.3 });
 
   const westBench = createGalleryBench(assets);
   westBench.position.set(-14, 0, 4.0);
   scene.add(westBench);
+  furniture.set(westBench, 'west_vault');
   colliders.push({ minX: -15.2, maxX: -12.8, minZ: 3.5, maxZ: 4.5 });
 
   // ================= 4. OUTDOOR GOTHIC CLOISTER & TERRAIN =================
@@ -935,14 +949,13 @@ export function buildMuseumWorld(
   // Wrought-iron gothic railings along the terrace edges
   [-13.4, 13.4].forEach((rx) => {
     addWallBox(rx, 0.92, -17.5, 0.05, 0.05, 20.6, wroughtIronMat, false);
-    for (let rz = -27.2; rz <= -8; rz += 1.2) {
-      const picket = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.015, 0.018, 0.48, 6),
-        wroughtIronMat
-      );
-      picket.position.set(rx, 0.72, rz);
-      scene.add(picket);
+    const rails = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.015, 0.018, 0.48, 6), wroughtIronMat, 17
+    );
+    for (let i = 0; i < rails.count; i++) {
+      rails.setMatrixAt(i, new THREE.Matrix4().makeTranslation(rx, 0.72, -27.2 + i * 1.2));
     }
+    gardenDetails.add(rails);
   });
 
   // Obsidian Reflecting Pool
@@ -2230,7 +2243,39 @@ export function buildMuseumWorld(
     hoverRing.visible = true;
   }
 
+  function videoFrame() {
+    let stamp = 0;
+    for (const rt of screensMap.values()) {
+      if (rt.videoTex) stamp += typeof rt.videoEl.requestVideoFrameCallback === 'function'
+        ? rt.videoTex.version : Math.floor(rt.videoEl.currentTime * 30);
+    }
+    return stamp;
+  }
+
+  // Release offscreen GPU allocations while keeping decoded images for a return trip.
+  const lastSeen = new WeakMap<THREE.Texture, number>();
+  function updateDetail(camera: THREE.Camera, now: number) {
+    for (const entry of exhibitsMap.values()) {
+      const art = entry.artworkHandle;
+      const texture = art?.canvasMaterial.map;
+      if (!art || !texture) continue;
+      const [x,,z] = entry.exhibit.position;
+      if (art.group.visible || Math.hypot(camera.position.x-x, camera.position.z-z) < 10) {
+        lastSeen.set(texture, now);
+      } else {
+        const seen = lastSeen.get(texture);
+        if (seen === undefined) lastSeen.set(texture, now);
+        else if (now - seen > 20000) {
+          texture.dispose();
+          lastSeen.set(texture, Infinity);
+        }
+      }
+    }
+  }
+
   function dispose() {
+    gpu.dispose();
+    clearModelCache();
     mediaNearby = false;
     window.removeEventListener('click', resumeBlockedScreens);
     window.removeEventListener('keydown', resumeBlockedScreens);
@@ -2299,6 +2344,8 @@ export function buildMuseumWorld(
     seekMedia,
     loadNearbyModels,
     showRooms,
+    videoFrame,
+    updateDetail,
     updateSpatialAudio,
     getMediaState,
     subscribeMediaState,

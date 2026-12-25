@@ -183,7 +183,10 @@ export default function App() {
 
   useEffect(() => {
     if (appMode === 'landing') {
-      setViewportReady(false);
+      setSelectedExhibitId(null);
+      setHoveredExhibitId(null);
+      setHoveredHeadphoneExhibitId(null);
+      setActiveRoom('rotunda');
     }
   }, [appMode]);
 
@@ -587,24 +590,53 @@ export default function App() {
   const visiting = appMode !== 'landing';
   useEffect(() => {
     if (!visiting) {
-      setMounted(false);
-      setStage('Opening the pavilion…');
-      return;
+      const release = () => {
+        setMounted(false);
+        setViewportReady(false);
+        setStage('Opening the pavilion…');
+      };
+      if (!viewportReady) { release(); return; }
+      const expiry = window.setTimeout(release, 60000);
+      return () => clearTimeout(expiry);
     }
+    if (viewportReady) return;
     // Give the browser a paint before constructing the synchronous scene.
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => setMounted(true));
     });
     return () => cancelAnimationFrame(frame);
-  }, [visiting]);
+  }, [visiting, viewportReady]);
 
   return (
     <main className="relative w-full h-dvh overflow-hidden bg-stone-950">
+      <div className="absolute inset-0" inert={!visiting} style={{visibility: visiting ? 'visible' : 'hidden'}}>
+          {mounted && <Suspense fallback={null}>
+            <MuseumViewport
+              ref={viewportRef}
+              touchKeys={touchKeys}
+              onReady={handleViewportReady}
+              onStage={setStage}
+              active={visiting}
+              entryTime={entryTime}
+              startRoom={pendingRoomFocus.current ?? undefined}
+              upcoming={appMode === 'guided_walkthrough' ? exhibits[guidedIndex + 1] : undefined}
+              navigationMode={navigationMode}
+              balancedGlass={balancedGlass}
+              lightingPreset={lightingPreset}
+              allowExhibitSelection={appMode !== 'guided_walkthrough'}
+              onSelectExhibit={handleSelectExhibit}
+              onRoomDetected={setActiveRoom}
+              onHoverExhibit={setHoveredExhibitId}
+              onHoverHeadphone={setHoveredHeadphoneExhibitId}
+              onMediaStateChange={setMediaPlayerState}
+            />
+          </Suspense>}
+      </div>
       {appMode === 'landing' ? (
         <LandingPage
           onSelectMode={(mode) => {
             setEntryTime(performance.now());
-            pendingRoomFocus.current = null;
+            pendingRoomFocus.current = mode === 'free_roam' ? 'rotunda' : null;
             if (mode === 'guided_walkthrough') {
               tourPreviousNavigationMode.current = navigationMode;
               setNavigationMode('orbit');
@@ -638,27 +670,6 @@ export default function App() {
               <button className="px-4 py-2 text-xs underline" onClick={() => setAppMode('landing')}>Back home</button>
             </div>
           )}
-          {mounted && <Suspense fallback={null}>
-            <MuseumViewport
-              ref={viewportRef}
-              touchKeys={touchKeys}
-              onReady={handleViewportReady}
-              onStage={setStage}
-              entryTime={entryTime}
-              startRoom={pendingRoomFocus.current ?? undefined}
-              upcoming={appMode === 'guided_walkthrough' ? exhibits[guidedIndex + 1] : undefined}
-              navigationMode={navigationMode}
-              balancedGlass={balancedGlass}
-              lightingPreset={lightingPreset}
-              allowExhibitSelection={appMode !== 'guided_walkthrough'}
-              onSelectExhibit={handleSelectExhibit}
-              onRoomDetected={setActiveRoom}
-              onHoverExhibit={setHoveredExhibitId}
-              onHoverHeadphone={setHoveredHeadphoneExhibitId}
-              onMediaStateChange={setMediaPlayerState}
-            />
-          </Suspense>}
-
           <MuseumHUD
             touchKeys={touchKeys}
             activeRoom={activeRoom}

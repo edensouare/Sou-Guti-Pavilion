@@ -32,6 +32,7 @@ import {
 } from './textures';
 
 export interface SharedModelAssets {
+  gallery?: (path: string) => Promise<THREE.Texture | null>;
   contactShadowTex: THREE.CanvasTexture;
   maxAnisotropy: number;
   isSoftwareGl: boolean;
@@ -5279,7 +5280,7 @@ export function createWallArtworkGroup(
     canvasMaterial.userData.targetImageUrl = targetUrl;
     scheduleImage(() => {
       if (group.userData.disposed || canvasMaterial.userData.targetImageUrl !== targetUrl) return;
-      loadCustomImageTexture(targetUrl, assets.maxAnisotropy)
+      loadCustomImageTexture(targetUrl, assets.maxAnisotropy, assets.gallery)
         .then((tex) => {
           if (group.userData.disposed || canvasMaterial.userData.targetImageUrl !== targetUrl) {
             tex.dispose();
@@ -7222,3 +7223,8 @@ export function createGardenBedPlant(
 }
 
 
+
+export function clearModelCache() {
+  plants.clear();
+  xenomorphTemplatePromise = null;
+}

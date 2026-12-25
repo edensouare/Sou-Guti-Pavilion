@@ -1,4 +1,4 @@
-import { quality, chooseQuality, presets } from '../utils/graphics';
+import { quality, chooseQuality, presets, limits, setLimit } from '../utils/graphics';
 import { useScrollIndicator } from '../utils/useScrollIndicator';
 import { useMobileLayout } from '../utils/mobileOrientation';
 import React, { useEffect, useState } from 'react';
@@ -746,6 +746,18 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 }}>
                 {presets.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
+              <div className="grid gap-1 text-xs text-stone-200">
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" defaultChecked={limits.capFrames}
+                    onChange={event => setLimit('capFrames', event.currentTarget.checked)} />
+                  Limit to 30 FPS
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" defaultChecked={limits.noShadows}
+                    onChange={event => setLimit('noShadows', event.currentTarget.checked)} />
+                  Disable shadows
+                </label>
+              </div>
               {/* Lighting Presets */}
               <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">
                 <button
@@ -831,6 +843,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       {/* Photo Lightbox Modal */}
       {lightboxImage && (
         <div
+          data-pavilion-lightbox=""
           className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm"
           onClick={() => setLightboxImage(null)}
         >

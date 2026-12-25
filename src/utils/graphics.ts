@@ -34,11 +34,28 @@ export class Resolution {
     }
     this.total = this.samples = 0;
   }
-  ratio(dpr: number, moving: boolean) {
-    const fixed = { High: 1.5, Performance: 0.8, Balanced: 1.1 };
+  ratio(dpr: number, moving: boolean, area = 0) {
+    // Keep motion at CSS resolution. Spend spare pixels on still views,
+    // with a ceiling for large tablets and high-density laptops.
+    if (quality === 'Performance') {
+      const budget = area > 0 ? Math.max(1, Math.sqrt(1150000 / area)) : 1.5;
+      return Math.min(dpr, moving ? 1 : this.compact ? 1.5 : 1.25, budget);
+    }
+    const fixed = { High: 1.5, Balanced: 1.1 };
     const limit = quality === 'Auto'
       ? this.cap + (moving ? 0 : 0.15)
       : fixed[quality];
     return Math.min(dpr, limit, 1.5);
   }
+}
+
+function enabled(name: string) {
+  try { return localStorage.getItem(key + '.' + name) === '1'; }
+  catch { return false; }
+}
+export const limits = { capFrames: enabled('capFrames'), noShadows: enabled('noShadows') };
+export function setLimit(name: keyof typeof limits, value: boolean) {
+  limits[name] = value;
+  try { localStorage.setItem(key + '.' + name, value ? '1' : '0'); }
+  catch { /* Session only */ }
 }
