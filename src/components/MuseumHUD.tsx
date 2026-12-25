@@ -211,7 +211,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
   const normalizeRefUrl = (url?: string) => {
     if (!url) return undefined;
-    return assetUrl(url.replace('/assets/aistudio/', '/assets/images/'));
+    return assetUrl(url);
   };
 
   const rawLeft =

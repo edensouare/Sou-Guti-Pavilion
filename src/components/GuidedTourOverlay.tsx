@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Home, Maximize2, X } from 'lucide-react';
-import guideImage from '../../IMG_7712.png';
+import guideImage from '../images/curator.png';
 import { ExhibitItem, ROOMS } from '../types/museum';
 import { assetUrl } from '../utils/assets';
 

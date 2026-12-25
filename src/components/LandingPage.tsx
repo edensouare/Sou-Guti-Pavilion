@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import guideImage from '../../IMG_7712.png';
+import guideImage from '../images/curator.png';
 import { RoomId, ROOMS } from '../types/museum';
 import { InstallPavilion } from './InstallPavilion';
 import { RotundaBackdrop } from './RotundaBackdrop';
@@ -30,7 +30,7 @@ const highlights = [
   {
     title: 'Autumn Bench beside Blue Clothed Bear',
     subtitle: 'Contemporary Photograph · West Vault',
-    image: assetUrl('/assets/gallery/aistudio-DSCF9289_66e74c13.webp'),
+    image: assetUrl('/assets/gallery/photo-DSCF9289_66e74c13.webp'),
     objectPosition: 'center 30%',
   },
 ];

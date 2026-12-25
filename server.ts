@@ -298,12 +298,11 @@ async function startServer() {
   // Serve persisted artwork & screening video uploads directly
   app.use('/uploads', express.static(UPLOADS_DIR));
 
-  // Serve static assets and ensure /assets/aistudio backwards-compatibility
+  // Serve static assets
   const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
   const ASSETS_DIR = path.resolve(PUBLIC_DIR, 'assets');
   const IMAGES_DIR = path.resolve(ASSETS_DIR, 'images');
   app.use('/assets/images', express.static(IMAGES_DIR));
-  app.use('/assets/aistudio', express.static(IMAGES_DIR));
   app.use('/assets', express.static(ASSETS_DIR));
 
   app.get('/api/exhibits', async (_req: Request, res: Response) => {

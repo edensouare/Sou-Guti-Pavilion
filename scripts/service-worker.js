@@ -34,7 +34,7 @@ self.addEventListener('fetch', event => {
   }
   const core = coreURLs.has(url.href);
   // Keep only bundled exhibit assets. Uploads, API results and video streams pass through.
-  const exhibitAsset = /^assets\/(images|aistudio|garden|vault|cloister|rotunda|crimson)\/[^/]+\.(glb|jpe?g|png|webp)$/i.test(path);
+  const exhibitAsset = /^assets\/(images|garden|vault|cloister|rotunda|crimson)\/[^/]+\.(glb|jpe?g|png|webp)$/i.test(path);
   if (!core && (!exhibitAsset || url.search)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
