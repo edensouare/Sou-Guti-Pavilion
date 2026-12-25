@@ -415,7 +415,8 @@ export default function App() {
   );
 
   const handleExitTour = useCallback(() => {
-    setNavigationMode(tourPreviousNavigationMode.current);
+    setNavigationMode('walk');
+    setSelectedExhibitId(null);
     setAppMode('free_roam');
   }, []);
 
@@ -594,6 +595,9 @@ export default function App() {
               setSelectedExhibitId(null);
             } else if (mode === 'artifact_catalog') {
               setNavigationMode('orbit');
+            } else {
+              setNavigationMode('walk');
+              setSelectedExhibitId(null);
             }
             setAppMode(mode);
           }}
