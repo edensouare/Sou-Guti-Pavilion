@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
-  Compass,
   Footprints,
   LayoutGrid,
   CloudMoon,
@@ -718,21 +717,8 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
               )}
 
-              {/* Navigation Mode: Orbit vs Walk */}
               {!walkthroughMode && (
                 <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">
-                  <button
-                    type="button"
-                    onClick={() => onChangeNavMode('orbit')}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                      navigationMode === 'orbit'
-                        ? 'bg-slate-200 text-stone-950'
-                        : 'text-stone-300 hover:text-stone-100 hover:bg-stone-800'
-                    }`}
-                  >
-                    <Compass className="w-3.5 h-3.5" />
-                    Orbit
-                  </button>
                   <button
                     type="button"
                     onClick={() => onChangeNavMode('walk')}
