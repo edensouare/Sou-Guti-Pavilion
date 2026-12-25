@@ -654,7 +654,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
         {/* Collapse / Expand Drawer Handle */}
         <div className="pointer-events-auto flex flex-col items-center">
-          {(mobile || !walkthroughMode) && <button
+          <button
             type="button"
             onClick={onToggleHud}
             aria-expanded={!hudCollapsed}
@@ -672,9 +672,9 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 Hide Controls
               </>
             )}
-          </button>}
+          </button>
 
-          {(!hudCollapsed || (!mobile && walkthroughMode)) && (
+          {!hudCollapsed && (
             <nav
               ref={controlsRef}
               aria-label="Gallery navigation and controls"
