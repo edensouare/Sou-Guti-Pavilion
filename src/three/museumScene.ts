@@ -1662,6 +1662,7 @@ export function buildMuseumWorld(
 
     const videoEl = document.createElement('video');
     videoEl.playsInline = true;
+    videoEl.defaultMuted = true;
     videoEl.preload = 'none';
     videoEl.crossOrigin = 'anonymous';
     videoEl.loop = true;
@@ -1713,7 +1714,9 @@ export function buildMuseumWorld(
       emitMediaState();
     });
 
-    videoEl.addEventListener('play', () => {
+    videoEl.addEventListener('playing', () => {
+      // Some mobile browsers skip loadeddata while saving data.
+      if (!rt.videoTex) attachVideoTexture(rt);
       rt.status = { ...rt.status, isPlaying: true, error: null };
       rt.glowLight.intensity = 1.25;
       emitMediaState();
@@ -1868,6 +1871,10 @@ export function buildMuseumWorld(
       if (isActive) rt.videoEl.volume = rt.userVolume;
       rt.status = { ...rt.status, isMuted: !isActive };
     });
+    if (targetRt.videoEl.paused) {
+      targetRt.wantsPlayback = true;
+      void syncPlayback(targetRt);
+    }
     emitMediaState();
   }
 
@@ -1879,14 +1886,25 @@ export function buildMuseumWorld(
     }
   }
 
+  function resumeBlockedScreens() {
+    if (!mediaNearby) return;
+    screensMap.forEach(rt => {
+      if (rt.wantsPlayback && rt.videoEl.paused && !rt.videoEl.error) {
+        void syncPlayback(rt);
+      }
+    });
+  }
+  window.addEventListener('click', resumeBlockedScreens);
+  window.addEventListener('keydown', resumeBlockedScreens);
+
   async function syncPlayback(rt: ScreenRuntime) {
     const { videoEl, status } = rt;
     if (!mediaNearby || !status.src) {
       videoEl.pause();
       return;
     }
-    if (!videoEl.hasAttribute('src')) {
-      videoEl.preload = 'metadata';
+    if (!videoEl.hasAttribute('src') || videoEl.error) {
+      videoEl.preload = 'auto';
       videoEl.src = assetUrl(status.src);
       videoEl.load();
     }
@@ -1899,8 +1917,11 @@ export function buildMuseumWorld(
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       if (!mediaNearby || !rt.wantsPlayback || rt.status.src !== status.src) return;
-      rt.wantsPlayback = false;
-      rt.status = { ...rt.status, error: 'Playback could not start. Select Play to retry.' };
+      const blocked = error instanceof DOMException && error.name === 'NotAllowedError';
+      rt.wantsPlayback = blocked;
+      rt.status = { ...rt.status, error: blocked
+        ? 'Tap the gallery or press a key to start playback.'
+        : 'Playback could not start. Select Play to retry.' };
       emitMediaState();
     }
   }
@@ -1919,7 +1940,11 @@ export function buildMuseumWorld(
     exhibitId = primaryScreenId
   ) {
     const rt = screensMap.get(exhibitId);
-    const trimmed = url.trim();
+    const requested = url.trim();
+    // Older saved exhibits may refer to a previous bundled media directory.
+    const trimmed = rt?.defaultVideo && requested.startsWith('/assets/') &&
+      requested.split('/').pop() === rt.defaultVideo.split('/').pop()
+      ? rt.defaultVideo : requested;
     if (!rt || !trimmed || rt.status.src === trimmed) return;
     const isListeningThis = activeHeadphoneExhibitId === exhibitId;
     rt.videoEl.pause();
@@ -2175,6 +2200,9 @@ export function buildMuseumWorld(
   }
 
   function dispose() {
+    mediaNearby = false;
+    window.removeEventListener('click', resumeBlockedScreens);
+    window.removeEventListener('keydown', resumeBlockedScreens);
     pendingModels.clear();
     scene.traverse(obj => { obj.userData.disposed = true; });
     screensMap.forEach((rt) => {
