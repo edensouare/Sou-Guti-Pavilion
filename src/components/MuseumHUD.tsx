@@ -1,3 +1,4 @@
+import { useScrollIndicator } from '../utils/useScrollIndicator';
 import { useMobileLayout } from '../utils/mobileOrientation';
 import React, { useEffect, useState } from 'react';
 import {
@@ -181,6 +182,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   onReturnToLanding,
 }) => {
   const mobile = useMobileLayout();
+  const controlsRef = useScrollIndicator<HTMLElement>(mobile && !hudCollapsed, 'y');
   const [catalogOpen, setCatalogOpen] = useState(initialCatalogOpen ?? false);
   const [catalogFilter, setCatalogFilter] = useState<RoomId | 'all'>('all');
   const [lightboxImage, setLightboxImage] = useState<{
@@ -259,6 +261,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
   return (
     <div
       data-walkthrough={walkthroughMode}
+      data-index-open={catalogOpen}
       className={`pavilion-hud pointer-events-none fixed inset-0 z-20 flex flex-col ${
         walkthroughMode ? 'justify-end' : 'justify-between'
       }`}
@@ -304,7 +307,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
       {/* Catalog Drawer (Left Side, Only When Opened) */}
       {catalogOpen && (
         <aside
-          className="pointer-events-auto fixed top-20 left-4 sm:left-5 bottom-28 w-[min(360px,calc(100vw-2rem))] rounded-xl border border-stone-700/80 text-stone-100 shadow-2xl flex flex-col overflow-hidden z-30"
+          className="exhibition-index pointer-events-auto fixed top-20 left-4 sm:left-5 bottom-28 w-[min(360px,calc(100vw-2rem))] rounded-xl border border-stone-700/80 text-stone-100 shadow-2xl flex flex-col overflow-hidden z-30"
           style={{ backgroundColor: 'rgba(20, 19, 17, 0.96)' }}
         >
           <div className="flex items-center justify-between px-4 py-3.5 border-b border-stone-800">
@@ -316,14 +319,6 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 {exhibits.length} works across {ROOMS.length} spaces
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setCatalogOpen(false)}
-              className="p-2 rounded-md text-stone-400 hover:text-stone-100 hover:bg-stone-800 transition-colors"
-              aria-label="Close catalog"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
 
           <div className="flex items-center gap-1 px-3 py-2.5 border-b border-stone-800 overflow-x-auto museum-scroll">
@@ -680,6 +675,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
 
           {(!hudCollapsed || (!mobile && walkthroughMode)) && (
             <nav
+              ref={controlsRef}
               aria-label="Gallery navigation and controls"
               className="museum-scroll flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-3 py-2 rounded-xl border border-stone-700/80 shadow-2xl max-w-[min(960px,96vw)]"
               style={{ backgroundColor: 'rgba(22, 20, 18, 0.94)' }}
@@ -806,6 +802,7 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
               {!walkthroughMode && (
                 <button
                   type="button"
+                  aria-expanded={catalogOpen}
                   onClick={() => setCatalogOpen((v) => !v)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
                     catalogOpen

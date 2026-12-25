@@ -443,6 +443,7 @@
       overflow: hidden;
     }
     .tour-speech p {
+      padding-right: 10px;
       overflow-y: auto;
       overscroll-behavior: contain;
       line-height: 1.35;
@@ -456,9 +457,28 @@
       pointer-events: none;
     }
 
-    .entry-modes > button { height: clamp(68px, 22dvh, 96px); }
-    .entry-modes button > div:last-child { padding: 5px; }
-    .entry-modes button span { overflow-wrap: anywhere; line-height: 1.2; }
+    .entry-modes > button { height: clamp(68px, 22dvh, 96px); container-type: inline-size; }
+    .entry-modes button > div:last-child { padding: 5px 2px; text-align: center; }
+    .pavilion-landing main > section .entry-modes button span {
+      font-size: min(10px, 13.5cqi);
+      letter-spacing: -0.025em;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    .pavilion-landing main > section .entry-modes button:nth-child(2) span {
+      font-size: min(10px, 12cqi);
+    }
+    .featured-choices button {
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: 68px;
+    }
+    @media (max-width: 740px) {
+      .pavilion-landing main > section {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+        column-gap: 8px;
+      }
+    }
     .entry-modes button img.object-contain { height: 100%; }
     .featured-work {
       grid-area: feature;
@@ -489,7 +509,47 @@
     .featured-choices { grid-area: thumbs; margin: 0; min-width: 0; }
     .mode-label { grid-area: label; margin: 0; align-self: end; }
     .entry-modes { min-width: 0; gap: 4px; grid-area: modes; align-self: center; }
-    .gallery-shortcuts { grid-area: galleries; min-width: 0; margin: 0; }
+    .gallery-shortcuts { grid-area: galleries; min-width: 0; margin: 0; padding-bottom: 10px; }
+
+
+    .pavilion-hud > .exhibition-index {
+      top: calc(var(--edge-top) + 58px);
+      bottom: var(--edge-bottom);
+      right: var(--edge-right);
+      left: auto;
+      width: min(440px, calc(100vw - var(--edge-left) - var(--edge-right) - 148px));
+    }
+    .exhibition-index > div:first-child { padding: 6px 12px; }
+    .exhibition-index > div:nth-child(2) { flex: none; padding-block: 4px; }
+    .pavilion-hud[data-index-open="true"] .gallery-dock {
+      left: var(--edge-left);
+      right: auto;
+      align-items: start;
+      z-index: 35;
+    }
+    .pavilion-hud[data-index-open="true"] .gallery-dock > div:last-child { align-items: start; }
+    .pavilion-hud[data-index-open="true"] .gallery-dock nav { left: 0; right: auto; }
+    .gallery-dock nav { padding-right: 15px; }
+    .gallery-dock nav > div { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+
+    /* Keep the track in the visible padding while the content scrolls. */
+    .museum-scroll[data-scroll-axis], .tour-speech [data-scroll-axis] {
+      background-image: linear-gradient(#f3dfb4, #f3dfb4),
+                        linear-gradient(#ffffff38, #ffffff38);
+      background-repeat: no-repeat;
+      background-attachment: scroll;
+      scrollbar-gutter: auto;
+      scrollbar-width: none;
+    }
+    [data-scroll-axis]::-webkit-scrollbar { display: none; }
+    [data-scroll-axis="x"] {
+      background-position: left var(--thumb-start) bottom 3px, left 10px bottom 3px;
+      background-size: var(--thumb-size) 4px, calc(100% - 20px) 4px;
+    }
+    [data-scroll-axis="y"] {
+      background-position: right 3px top var(--thumb-start), right 3px top 10px;
+      background-size: 4px var(--thumb-size), 4px calc(100% - 20px);
+    }
     .pavilion-landing main > section button { min-height: 44px; }
 
     /* Keep the center of the gallery visible while either panel is open. */

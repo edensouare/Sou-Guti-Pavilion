@@ -1,3 +1,4 @@
+import { useScrollIndicator } from '../utils/useScrollIndicator';
 import { useMobileLayout } from '../utils/mobileOrientation';
 import React, { useState } from 'react';
 import guideImage from '../images/curator.png';
@@ -59,6 +60,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onSelectRoomAndGuide,
 }) => {
   const mobile = useMobileLayout();
+  const galleries = useScrollIndicator<HTMLDivElement>(mobile, 'x');
   const [activeSpeechIndex, setActiveSpeechIndex] = useState(0);
   const [activeHighlight, setActiveHighlight] = useState(0);
   const feature = highlights[activeHighlight];
@@ -129,7 +131,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 />
               </button>
             ))}
-            <div className="ml-auto flex items-center gap-1.5 pr-1" aria-hidden="true">
+            {!mobile && <div className="ml-auto flex items-center gap-1.5 pr-1" aria-hidden="true">
               {highlights.map((highlight, index) => (
                 <span
                   key={highlight.title}
@@ -140,7 +142,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   }`}
                 />
               ))}
-            </div>
+            </div>}
           </div>
 
           <div className="mode-label mb-2 mt-3 px-1 text-[11px] font-semibold text-white/90">
@@ -175,7 +177,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             ))}
           </div>
 
-          <div className="gallery-shortcuts museum-scroll mt-3 flex items-center gap-2 overflow-x-auto border-t border-white/20 px-1 pt-2 pb-1">
+          <div ref={galleries} className="gallery-shortcuts museum-scroll mt-3 flex items-center gap-2 overflow-x-auto border-t border-white/20 px-1 pt-2 pb-1">
             <span className="shrink-0 text-[9px] font-medium uppercase tracking-wider text-white/65">
               Galleries
             </span>

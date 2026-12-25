@@ -1,5 +1,6 @@
+import { useScrollIndicator } from '../utils/useScrollIndicator';
 import { useMobileLayout } from '../utils/mobileOrientation';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Home, Maximize2, X } from 'lucide-react';
 import guideImage from '../images/curator.png';
 import { ExhibitItem, ROOMS } from '../types/museum';
@@ -97,7 +98,8 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
 }) => {
   const mobile = useMobileLayout();
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const detailsPanelRef = useRef<HTMLElement | null>(null);
+  const detailsPanelRef = useScrollIndicator<HTMLElement>(mobile, 'y', currentIndex);
+  const speechRef = useScrollIndicator<HTMLParagraphElement>(mobile, 'y', currentIndex);
   useEffect(() => {
     if (!lightboxOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -108,6 +110,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
   }, [lightboxOpen]);
   useEffect(() => {
     detailsPanelRef.current?.scrollTo({ top: 0 });
+    speechRef.current?.scrollTo({ top: 0 });
   }, [currentIndex]);
 
   const currentExhibit = exhibits[currentIndex] ?? exhibits[0];
@@ -247,7 +250,7 @@ const GuidedTourOverlayComponent: React.FC<GuidedTourOverlayProps> = ({
               : 'sm:mb-3 sm:shrink-0 sm:translate-x-[78px] sm:-translate-y-20'
           }`}
         >
-          <p className="text-xs leading-5 text-stone-200">
+          <p ref={speechRef} className="text-xs leading-5 text-stone-200">
             {curatorNarration}
           </p>
           <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
