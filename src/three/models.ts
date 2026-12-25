@@ -1,5 +1,8 @@
+import { batchStaticParts } from './staticBatches';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { quality } from '../utils/graphics';
+import { variants } from './optimizedModels';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ArtifactVariant, ExhibitItem } from '../types/museum';
 import { assetUrl } from '../utils/assets';
@@ -34,7 +37,30 @@ export interface SharedModelAssets {
   isSoftwareGl: boolean;
 }
 
-const XENOMORPH_GLB_URL = assetUrl('/assets/vault/alien_vs_predator_2004_-_alien_drone_model.glb');
+// Serialize heavy decodes; independent garden species can appear as soon as ready.
+export let activeModelLoads = 0;
+let modelQueue: Promise<void> = Promise.resolve();
+function loadModel(path: string) {
+  activeModelLoads++;
+  const task = modelQueue.then(async () => {
+    const loader = new GLTFLoader();
+    const variant = variants[path];
+    if (variant && quality !== 'High') {
+      try {
+        const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js');
+        loader.setMeshoptDecoder(MeshoptDecoder);
+        return await loader.loadAsync(assetUrl(variant));
+      } catch (error) {
+        console.warn('Using original model', path, error);
+      }
+    }
+    return loader.loadAsync(assetUrl(path));
+  });
+  modelQueue = task.then(() => undefined, () => undefined);
+  return task.finally(() => { activeModelLoads--; });
+}
+
+const XENOMORPH_GLB_URL = '/assets/vault/alien_vs_predator_2004_-_alien_drone_model.glb';
 let xenomorphTemplatePromise: Promise<THREE.Group> | null = null;
 
 function prepareLoadedGltfMaterials(root: THREE.Object3D, maxAnisotropy: number, envMapIntensity = 0.85) {
@@ -77,8 +103,7 @@ function prepareLoadedGltfMaterials(root: THREE.Object3D, maxAnisotropy: number,
 
 function loadXenomorphDroneTemplate(maxAnisotropy: number): Promise<THREE.Group> {
   if (!xenomorphTemplatePromise) {
-    const loader = new GLTFLoader();
-    xenomorphTemplatePromise = loader.loadAsync(XENOMORPH_GLB_URL).then((gltf) => {
+    xenomorphTemplatePromise = loadModel(XENOMORPH_GLB_URL).then((gltf) => {
       const root = gltf.scene;
       prepareLoadedGltfMaterials(root, maxAnisotropy, 1.25);
       return root;
@@ -87,9 +112,9 @@ function loadXenomorphDroneTemplate(maxAnisotropy: number): Promise<THREE.Group>
   return xenomorphTemplatePromise;
 }
 
-const ORCHID_GLB_URL = assetUrl('/assets/garden/orchid.glb');
-const PEACE_LILIES_GLB_URL = assetUrl('/assets/garden/peace_lilies_spathiphyllum.glb');
-const PLANT_PACK_GLB_URL = assetUrl('/assets/garden/plant_pack.glb');
+const ORCHID_GLB_URL = '/assets/garden/orchid.glb';
+const PEACE_LILIES_GLB_URL = '/assets/garden/peace_lilies_spathiphyllum.glb';
+const PLANT_PACK_GLB_URL = '/assets/garden/plant_pack.glb';
 
 export type GardenBedSpecies =
   | 'orchid'
@@ -113,7 +138,7 @@ interface GardenPlantCatalog {
   pack_10: THREE.Group;
 }
 
-let gardenPlantCatalogPromise: Promise<GardenPlantCatalog> | null = null;
+const plants = new Map<string, Promise<Partial<GardenPlantCatalog>>>();
 
 function normalizeGroundedPlantTemplate(source: THREE.Object3D, targetHeight: number): THREE.Group {
   const wrapper = new THREE.Group();
@@ -137,21 +162,22 @@ function normalizeGroundedPlantTemplate(source: THREE.Object3D, targetHeight: nu
   return wrapper;
 }
 
-function loadGardenPlantCatalog(maxAnisotropy: number): Promise<GardenPlantCatalog> {
-  if (!gardenPlantCatalogPromise) {
-    const loader = new GLTFLoader();
-    gardenPlantCatalogPromise = Promise.all([
-      loader.loadAsync(ORCHID_GLB_URL),
-      loader.loadAsync(PEACE_LILIES_GLB_URL),
-      loader.loadAsync(PLANT_PACK_GLB_URL),
-    ]).then(([orchidGltf, peaceGltf, packGltf]) => {
-      // 1. Orchid template
-      const orchidRaw = orchidGltf.scene;
+function loadGardenPlantCatalog(species: keyof GardenPlantCatalog, maxAnisotropy: number) {
+  const url = species === 'orchid' ? ORCHID_GLB_URL :
+    species === 'peace_lily' ? PEACE_LILIES_GLB_URL : PLANT_PACK_GLB_URL;
+  const cached = plants.get(url);
+  if (cached) return cached;
+  const pending = loadModel(url).then((gltf): Partial<GardenPlantCatalog> => {
+    if (species === 'orchid') {
+      const orchidRaw = gltf.scene;
       prepareLoadedGltfMaterials(orchidRaw, maxAnisotropy, 0.72);
       const orchid = normalizeGroundedPlantTemplate(orchidRaw, 0.92);
 
+      return { orchid };
+    }
+    if (species === 'peace_lily') {
       // 2. Peace Lilies template (strip ceramic Vase_0 so lilies root straight in the soil bed)
-      const peaceRaw = peaceGltf.scene;
+      const peaceRaw = gltf.scene;
       const toRemovePeace: THREE.Object3D[] = [];
       peaceRaw.traverse((obj) => {
         if (/vase/i.test(obj.name)) {
@@ -168,30 +194,31 @@ function loadGardenPlantCatalog(maxAnisotropy: number): Promise<GardenPlantCatal
       prepareLoadedGltfMaterials(peaceRaw, maxAnisotropy, 0.7);
       const peace_lily = normalizeGroundedPlantTemplate(peaceRaw, 0.88);
 
-      // 3. Plant Pack (extract plant_06..plant_10 without tin pots)
-      const packRoot = packGltf.scene;
-      prepareLoadedGltfMaterials(packRoot, maxAnisotropy, 0.72);
-      const extractPackPlant = (plantName: string, height: number): THREE.Group => {
-        const found = packRoot.getObjectByName(plantName);
-        if (!found) {
-          return new THREE.Group();
-        }
-        const cloned = found.clone(true);
-        return normalizeGroundedPlantTemplate(cloned, height);
-      };
+      return { peace_lily };
+    }
+    // 3. Plant Pack (extract plant_06..plant_10 without tin pots)
+    const packRoot = gltf.scene;
+    prepareLoadedGltfMaterials(packRoot, maxAnisotropy, 0.72);
+    const extractPackPlant = (plantName: string, height: number): THREE.Group => {
+      const found = packRoot.getObjectByName(plantName);
+      if (!found) {
+        return new THREE.Group();
+      }
+      const cloned = found.clone(true);
+      return normalizeGroundedPlantTemplate(cloned, height);
+    };
 
-      return {
-        orchid,
-        peace_lily,
-        pack_06: extractPackPlant('plant_06', 0.78),
-        pack_07: extractPackPlant('plant_07', 0.86),
-        pack_08: extractPackPlant('plant_08', 0.82),
-        pack_09: extractPackPlant('plant_09', 0.96),
-        pack_10: extractPackPlant('plant_10', 0.9),
-      };
-    });
-  }
-  return gardenPlantCatalogPromise;
+    return {
+      pack_06: extractPackPlant('plant_06', 0.78),
+      pack_07: extractPackPlant('plant_07', 0.86),
+      pack_08: extractPackPlant('plant_08', 0.82),
+      pack_09: extractPackPlant('plant_09', 0.96),
+      pack_10: extractPackPlant('plant_10', 0.9),
+    };
+  });
+  plants.set(url, pending);
+  pending.catch(() => plants.delete(url));
+  return pending;
 }
 
 function buildCurvedLeafBladeGeometry(
@@ -1610,6 +1637,7 @@ export function createArtifactModel(
       const domeUplight = new THREE.PointLight(0xffb44d, 0.45, 1.4, 2.0);
       domeUplight.position.set(0, 0.56, 0.05);
       group.add(domeUplight);
+      batchStaticParts(group);
 
       break;
     }
@@ -7174,13 +7202,16 @@ export function createGardenBedPlant(
 
   deferLoad(() => {
     if (group.userData.disposed) return;
-    loadGardenPlantCatalog(assets.maxAnisotropy)
+    loadGardenPlantCatalog(species, assets.maxAnisotropy)
       .then((catalog) => {
         const tpl = catalog[species];
         if (!tpl || group.userData.disposed) return;
         const plantInstance = tpl.clone(true);
         group.remove(placeholder);
-        group.add(plantInstance);
+        const levels = new THREE.LOD();
+        levels.addLevel(plantInstance, 0);
+        levels.addLevel(placeholder, quality === 'High' ? 18 : quality === 'Performance' ? 5 : 9, 0.12);
+        group.add(levels);
       })
       .catch((err) => {
         console.error(`Failed to load garden plant "${species}":`, err);

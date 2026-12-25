@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
+    "optimize:models": "npm ci --prefix scripts/optimize --no-audit --no-fund && node scripts/optimize/build.mjs",
     "start": "node server.ts",
     "build": "vite build",
     "preview": "vite preview",

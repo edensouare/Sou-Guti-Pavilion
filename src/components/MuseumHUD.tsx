@@ -1,3 +1,4 @@
+import { quality, chooseQuality, presets } from '../utils/graphics';
 import { useScrollIndicator } from '../utils/useScrollIndicator';
 import { useMobileLayout } from '../utils/mobileOrientation';
 import React, { useEffect, useState } from 'react';
@@ -736,6 +737,15 @@ export const MuseumHUD: React.FC<MuseumHUDProps> = ({
                 <span className="hidden sm:block h-5 w-px bg-stone-800" aria-hidden="true" />
               )}
 
+              <select aria-label="Graphics quality" defaultValue={quality}
+                className="max-w-32 rounded-lg border border-stone-700 bg-stone-900 p-2 text-xs text-stone-100"
+                onChange={event => {
+                  const next = presets.find(p => p === event.currentTarget.value);
+                  if (next) chooseQuality(next);
+                  event.currentTarget.blur();
+                }}>
+                {presets.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
               {/* Lighting Presets */}
               <div className="flex items-center gap-1 p-1 rounded-lg bg-stone-900/90 border border-stone-800">
                 <button

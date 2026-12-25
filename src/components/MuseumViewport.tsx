@@ -19,7 +19,11 @@ import {
 } from '../types/museum';
 import { AABBCollider, buildMuseumWorld, MuseumWorld } from '../three/museumScene';
 
-import { uprightTouchScreen } from '../utils/mobileOrientation';
+import { activeModelLoads } from '../three/models';
+import { lightingBudget } from '../three/lightingBudget';
+import { PortalView } from '../three/portals';
+import { Resolution, quality } from '../utils/graphics';
+import { mobileLayout, uprightTouchScreen } from '../utils/mobileOrientation';
 import type { WalkInput } from './WalkPad';
 
 export interface MuseumViewportHandle {
@@ -49,6 +53,10 @@ interface MuseumViewportProps {
   balancedGlass: boolean;
   lightingPreset: LightingPreset;
   onReady: () => void;
+  entryTime: number;
+  onStage: (message: string) => void;
+  upcoming?: ExhibitItem;
+  startRoom?: RoomId;
   allowExhibitSelection?: boolean;
   onSelectExhibit: (exhibitId: string | null) => void;
   onRoomDetected: (roomId: RoomId) => void;
@@ -149,7 +157,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       touchKeys,
       balancedGlass,
       lightingPreset,
-      onReady,
+      onReady, onStage, upcoming, startRoom, entryTime,
       allowExhibitSelection = true,
       onSelectExhibit,
       onRoomDetected,
@@ -159,6 +167,10 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
     },
     ref
   ) {
+    const nextRef = useRef(upcoming);
+    nextRef.current = upcoming;
+    const detailRef = useRef<HTMLSpanElement>(null);
+    const statsRef = useRef<HTMLOutputElement>(null);
     const mountRef = useRef<HTMLDivElement | null>(null);
     const [contextLost, setContextLost] = useState(false);
 
@@ -362,20 +374,27 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       const container = mountRef.current;
       if (!container) return;
 
+      const started = entryTime;
+      onStage('Preparing the galleries…');
       const isSoftwareGl = detectSoftwareGl();
+      const compact = mobileLayout.matches || isSoftwareGl;
+      const resolution = new Resolution(compact);
+      const portals = new PortalView();
 
       const renderer = new THREE.WebGLRenderer({
-        antialias: !isSoftwareGl,
+        antialias: !compact && quality !== 'Performance',
         powerPreference: 'high-performance',
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
       renderer.setPixelRatio(
-        isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 1.5)
+        resolution.ratio(window.devicePixelRatio, true)
       );
       renderer.setSize(container.clientWidth, container.clientHeight);
-      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.enabled = !isSoftwareGl && quality !== 'Performance' && (!compact || quality === 'High');
+      renderer.shadowMap.autoUpdate = quality === 'High';
+      renderer.shadowMap.needsUpdate = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.domElement.style.display = 'block';
       renderer.domElement.style.width = '100%';
@@ -389,7 +408,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         0.1,
         240
       );
-      const initialRoom = ROOMS[0];
+      const initialRoom = ROOMS.find(r => r.id === startRoom) ?? ROOMS[0];
       const controls = new OrbitControls(camera, renderer.domElement);
       controls.target.set(...initialRoom.cameraTarget);
       controls.enableDamping = !isSoftwareGl;
@@ -423,9 +442,11 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       };
       controls.addEventListener('start', handleControlStart);
 
-      const world = buildMuseumWorld(renderer, isSoftwareGl);
+      const world = buildMuseumWorld(renderer, isSoftwareGl, compact);
       world.setBalancedGlass(balancedGlass);
       world.setLightingPreset(lightingPreset);
+      const updateLights = lightingBudget(world.scene, compact);
+      updateLights(camera, quality === 'High');
       worldRef.current = world;
       const unsubscribeMedia = world.subscribeMediaState((state) => {
         callbacksRef.current.onMediaStateChange?.(state);
@@ -507,6 +528,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         if (hits.length === 0) return null;
 
         _occlusionRaycaster.setFromCamera(_pointer, camera);
+        _occlusionRaycaster.far = hits[0].distance + 0.03;
         const wallHits = _occlusionRaycaster.intersectObjects(world.occluders, false);
         const nearestWallDist = wallHits.length > 0 ? wallHits[0].distance : Infinity;
 
@@ -657,13 +679,26 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
 
       // Animation loop with software WebGL afterDraw pacing
       let frameId = 0;
-      let compileTimer = 0;
+      let readyFrame = 0;
+      let frames = 0;
+      let firstPaint = 0;
+      let lastStats = performance.now();
+      let lastMotion = lastStats;
+      let lastRender = 0;
+      let lastScale = 0;
+      let lastShadow = 0;
+      let lastLoad = 0;
+      let loadingSince = 0;
+      let lastQuality = quality;
+      const debug = new URLSearchParams(location.search).has('stats');
+      const lastPos = new THREE.Vector3();
+      const lastRotation = new THREE.Quaternion();
       let disposed = false;
       const clock = new THREE.Clock();
       let firstFrame = true;
       let mediaInRange = false;
       let lastRoomCheck = -Infinity;
-      let currentReportedRoom: RoomId = 'rotunda';
+      let currentReportedRoom: RoomId = initialRoom.id;
 
       function afterDraw(cb: () => void) {
         const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -688,7 +723,9 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       function tick() {
         if (disposed) return;
 
-        if (uprightTouchScreen.matches) {
+        if (document.hidden || uprightTouchScreen.matches) {
+          lastStats = performance.now();
+          frames = 0;
           world.setMediaNearby(false);
           mediaInRange = false;
           lastRoomCheck = -Infinity;
@@ -696,6 +733,16 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
           return;
         }
 
+        const now = performance.now();
+        const moving = now - lastMotion < 550 || transitionRef.current.active;
+        // Keep input polling responsive. Only slow down quiet indoor views.
+        if (!moving && !mediaInRange && currentReportedRoom !== 'courtyard' &&
+            now - lastRender < 1000 / 30 - 1 && !isSoftwareGl) {
+          frameId = requestAnimationFrame(tick);
+          return;
+        }
+        if (moving && lastRender) resolution.sample(now - lastRender);
+        lastRender = now;
         const dt = Math.min(clock.getDelta(), 0.05);
         const elapsed = clock.elapsedTime;
 
@@ -802,13 +849,43 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
 
         const probePos = navModeRef.current === 'walk' ? camera.position : controls.target;
         const destination = transitionRef.current.active ? transitionRef.current.target : probePos;
-        if (!firstFrame) world.loadNearbyModels(destination.x, destination.z);
-        firstFrame = false;
+        const changed = camera.position.distanceToSquared(lastPos) > 1e-8 ||
+          1 - Math.abs(camera.quaternion.dot(lastRotation)) > 1e-8;
+        if (changed || firstFrame) {
+          lastMotion = now;
+          lastPos.copy(camera.position);
+          lastRotation.copy(camera.quaternion);
+        }
+        if (changed || firstFrame || elapsed - lastRoomCheck > 0.25) {
+          const visible = portals.update(camera, resolveRoomFromPosition(camera.position.x, camera.position.z));
+          if (navModeRef.current !== 'walk') visible.add(resolveRoomFromPosition(destination.x, destination.z));
+          world.showRooms(visible);
+        }
+        if (!firstFrame && now - lastLoad >= (compact ? 65 : 35)) {
+          lastLoad = now;
+          const pending = world.loadNearbyModels(destination.x, destination.z, nextRef.current) || activeModelLoads > 0;
+          if (pending && !loadingSince) loadingSince = now;
+          if (!pending) loadingSince = 0;
+          if (detailRef.current) detailRef.current.hidden = !loadingSince || now - loadingSince < 300;
+        }
+        if (now - lastScale > 1100 || lastQuality !== quality) {
+          lastScale = now;
+          lastQuality = quality;
+          const ratio = resolution.ratio(window.devicePixelRatio, moving);
+          if (Math.abs(renderer.getPixelRatio() - ratio) > 0.04) renderer.setPixelRatio(ratio);
+          renderer.shadowMap.enabled = !isSoftwareGl && quality !== 'Performance' && (!compact || quality === 'High');
+          renderer.shadowMap.autoUpdate = quality === 'High';
+        }
+        if (now - lastShadow > 500 && renderer.shadowMap.enabled) {
+          renderer.shadowMap.needsUpdate = true;
+          lastShadow = now;
+        }
 
         // Periodically detect active space for HUD
         if (elapsed - lastRoomCheck > 0.25) {
           lastRoomCheck = elapsed;
           world.updatePaintingLights(camera);
+          updateLights(camera, quality === 'High');
           // Start in the approach corridor; the wider exit threshold avoids doorway chatter.
           const margin = mediaInRange ? 2 : 0;
           const nearRoom = (p: THREE.Vector3) => p.x >= 19 - margin && p.x <= 33 + margin && Math.abs(p.z) <= 6 + margin;
@@ -824,6 +901,28 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         world.updateSpatialAudio(camera.position.x, camera.position.z);
 
         renderer.render(world.scene, camera);
+        if (firstFrame) {
+          firstFrame = false;
+          const submitted = performance.now();
+          firstPaint = Math.round(submitted - started);
+          lastStats = submitted;
+          frames = -1; // The loading interval is not a frame-time sample.
+          readyFrame = requestAnimationFrame(() => {
+            if (!disposed) onReady();
+          });
+        }
+        frames++;
+        if (debug && statsRef.current && now - lastStats > 1000) {
+          const { render, memory } = renderer.info;
+          statsRef.current.textContent = [
+            (frames * 1000 / (now - lastStats)).toFixed(1) + ' fps',
+            render.calls + ' draws', render.triangles.toLocaleString() + ' tris',
+            memory.textures + ' textures', renderer.getPixelRatio().toFixed(2) + '×',
+            firstPaint + ' ms startup'
+          ].join(' · ');
+          lastStats = now;
+          frames = 0;
+        }
 
         if (isSoftwareGl) {
           afterDraw(tick);
@@ -832,23 +931,24 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         }
       }
 
-      tick();
-      onReady();
-
-      if (!isSoftwareGl) {
-        compileTimer = window.setTimeout(() => {
-          if (disposed) return;
-          renderer.compileAsync(world.scene, camera).catch((error) => {
-            console.error('Failed to compile museum shaders:', error);
-          });
-        }, 0);
-      }
+      world.showRooms(portals.update(camera, initialRoom.id));
+      onStage('Preparing gallery lighting…');
+      frameId = requestAnimationFrame(async () => {
+        try {
+          if (!isSoftwareGl) await renderer.compileAsync(world.scene, camera);
+        } catch (error) {
+          console.warn('Falling back to first-frame shader compilation', error);
+        }
+        if (disposed) return;
+        onStage('Opening the first view…');
+        frameId = requestAnimationFrame(tick);
+      });
 
       return () => {
         disposed = true;
         cancelAnimationFrame(frameId);
         clearTimeout(frameId);
-        clearTimeout(compileTimer);
+        cancelAnimationFrame(readyFrame);
         controls.removeEventListener('start', handleControlStart);
         controls.dispose();
         window.removeEventListener('keydown', onKeyDown);
@@ -877,6 +977,8 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
     return (
       <div className="relative w-full h-full overflow-hidden bg-stone-950">
         <div ref={mountRef} className="w-full h-full" />
+        <span ref={detailRef} hidden className="pointer-events-none absolute bottom-3 left-1/2 z-10 -translate-x-1/2 rounded bg-black/70 px-2 py-1 text-xs text-amber-100">Loading details…</span>
+        <output ref={statsRef} aria-live="off" className="pointer-events-none fixed top-16 left-1/2 z-[55] -translate-x-1/2 rounded bg-black/80 px-2 text-center font-mono text-xs text-white empty:hidden" />
         {contextLost && (
           <div className="absolute inset-0 flex items-center justify-center bg-stone-950/90 text-stone-100 p-6 z-50">
             <div className="max-w-md text-center space-y-2">

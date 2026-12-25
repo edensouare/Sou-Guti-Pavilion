@@ -1,7 +1,9 @@
+import { batchStaticParts } from './staticBatches';
 import * as THREE from 'three';
 import { assetUrl } from '../utils/assets';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import {
+  RoomId,
   ArtifactVariant,
   ExhibitItem,
   INITIAL_EXHIBITS,
@@ -92,7 +94,8 @@ export interface MuseumWorld {
   setMediaVolume: (volume: number, exhibitId?: string) => void;
   setMediaLoop: (loop: boolean, exhibitId?: string) => void;
   seekMedia: (timeSec: number, exhibitId?: string) => void;
-  loadNearbyModels: (x: number, z: number) => void;
+  loadNearbyModels: (x: number, z: number, next?: ExhibitItem) => boolean;
+  showRooms: (visible: Set<RoomId>) => void;
   updateSpatialAudio: (camX: number, camZ: number) => void;
   getMediaState: () => MediaPlayerState;
   subscribeMediaState: (listener: (state: MediaPlayerState) => void) => () => void;
@@ -122,28 +125,48 @@ export function groundHeightAt(x: number, z: number): number {
 
 export function buildMuseumWorld(
   renderer: THREE.WebGLRenderer,
-  isSoftwareGl: boolean
+  isSoftwareGl: boolean,
+  compact = false
 ): MuseumWorld {
   const scene = new THREE.Scene();
   const pendingModels = new Set<{ x: number; z: number; load: () => void }>();
   function deferAt(x: number, z: number) {
     return (load: () => void) => { pendingModels.add({ x, z, load }); };
   }
-  function loadNearbyModels(x: number, z: number) {
+  const gardenDetails = new THREE.Group();
+  scene.add(gardenDetails);
+  const proxies = new Map<THREE.Object3D, RoomId>();
+  function showRooms(visible: Set<RoomId>) {
+    gardenDetails.visible = visible.has('courtyard');
+    for (const entry of exhibitsMap.values()) {
+      // Avoid changing the number of lights and recompiling materials at doors.
+      const detail = entry.artifactHolder ?? entry.artworkHandle?.group ?? entry.mediaScreenHandle?.group;
+      if (detail) detail.visible = visible.has(entry.exhibit.roomId);
+    }
+    clickables.length = 0;
+    for (const [proxy, room] of proxies) if (visible.has(room)) clickables.push(proxy);
+  }
+  function loadNearbyModels(x: number, z: number, next?: ExhibitItem) {
     let nearest: { x: number; z: number; load: () => void } | undefined;
     let bestDistance = Infinity;
     for (const model of pendingModels) {
-      const distance = (x - model.x) ** 2 + (z - model.z) ** 2;
+      let distance = (x - model.x) ** 2 + (z - model.z) ** 2;
       // From inside the courtyard, fill the far garden after the nearest displays.
       const inGarden = z < -7 && model.z < -7;
-      if (distance > bestDistance || (!inGarden && distance > 14 * 14)) continue;
+      if (!inGarden && distance > 14 * 14) {
+        if (!next || Math.hypot(next.position[0] - model.x, next.position[2] - model.z) > 0.3) continue;
+        distance = 1e4;
+      }
+      if (distance > bestDistance) continue;
       nearest = model;
       bestDistance = distance;
     }
     if (nearest) {
       pendingModels.delete(nearest);
       nearest.load();
+      return true;
     }
+    return false;
   }
 
   // Studio environment reflections (RoomEnvironment) for refractive glass & dark metals
@@ -153,7 +176,7 @@ export function buildMuseumWorld(
   scene.environmentIntensity = 0.55;
   pmremGenerator.dispose();
 
-  const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+  const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), compact ? 2 : 8);
   const textureLoader = new THREE.TextureLoader();
   function surface(name: string, repeatX: number, repeatY: number, color = true) {
     const texture = textureLoader.load(assetUrl(`/assets/surfaces/${name}.webp`));
@@ -191,7 +214,7 @@ export function buildMuseumWorld(
   scene.add(moonKeyLight.target);
   if (!isSoftwareGl) {
     moonKeyLight.castShadow = true;
-    moonKeyLight.shadow.mapSize.set(1024, 1024);
+    moonKeyLight.shadow.mapSize.setScalar(compact ? 512 : 1024);
     moonKeyLight.shadow.camera.near = 2;
     moonKeyLight.shadow.camera.far = 80;
     const d = 28;
@@ -1027,7 +1050,8 @@ export function buildMuseumWorld(
       tree.position.set(t.pos[0], t.pos[1], t.pos[2]);
       tree.scale.setScalar(t.scale);
       tree.rotation.y = (idx * 1.37 + (t.pos[0] > 0 ? 2.4 : 0.35)) % (Math.PI * 2);
-      scene.add(tree);
+      batchStaticParts(tree);
+      gardenDetails.add(tree);
     });
     colliders.push({
       minX: t.pos[0] - 0.75,
@@ -1056,7 +1080,8 @@ export function buildMuseumWorld(
     deferAt(r.pos[0], r.pos[2])(() => {
       const bush = createGothicRoseBush(r.tone, r.obelisk, assets);
       bush.position.set(...r.pos);
-      scene.add(bush);
+      batchStaticParts(bush);
+      gardenDetails.add(bush);
     });
   });
 
@@ -1076,7 +1101,7 @@ export function buildMuseumWorld(
     deferAt(u.pos[0], u.pos[2])(() => {
       const urn = createGothicUrnPlanter(u.variant, assets);
       urn.position.set(...u.pos);
-      scene.add(urn);
+      gardenDetails.add(urn);
     });
     colliders.push({
       minX: u.pos[0] - 0.42,
@@ -1150,7 +1175,7 @@ export function buildMuseumWorld(
         plant.rotation.y = ((i * 1.618 + sideIdx * 2.1) % (Math.PI * 2));
         const scale = 0.86 + ((i * 17 + sideIdx * 7) % 35) / 100;
         plant.scale.setScalar(scale);
-        scene.add(plant);
+        gardenDetails.add(plant);
       });
     }
   }
@@ -1548,6 +1573,11 @@ export function buildMuseumWorld(
     }
   });
 
+  for (const handle of exhibitsMap.values()) {
+    proxies.set(handle.hitProxy, handle.exhibit.roomId);
+    if (handle.mediaScreenHandle) proxies.set(handle.mediaScreenHandle.headphoneHitProxy, handle.exhibit.roomId);
+  }
+
   // Subtle floor selection ring indicator
   const hoverRingGeo = new THREE.RingGeometry(0.62, 0.72, 48);
   hoverRingGeo.rotateX(-Math.PI / 2);
@@ -1565,6 +1595,7 @@ export function buildMuseumWorld(
 
   // ================= 7. DYNAMIC GOTHIC LIGHTING PRESETS =================
   function setLightingPreset(preset: LightingPreset) {
+    renderer.shadowMap.needsUpdate = true;
     if (preset === 'twilight') {
       skyColor.setHex(0x161c26);
       scene.background = skyColor;
@@ -2267,6 +2298,7 @@ export function buildMuseumWorld(
     setMediaLoop,
     seekMedia,
     loadNearbyModels,
+    showRooms,
     updateSpatialAudio,
     getMediaState,
     subscribeMediaState,

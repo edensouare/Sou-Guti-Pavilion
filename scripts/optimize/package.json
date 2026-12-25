@@ -1,0 +1,12 @@
+{
+  "name": "pavilion-model-tools",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gltf-transform/core": "4.2.1",
+    "@gltf-transform/extensions": "4.2.1",
+    "@gltf-transform/functions": "4.2.1",
+    "meshoptimizer": "0.23.0",
+    "sharp": "0.33.5"
+  }
+}

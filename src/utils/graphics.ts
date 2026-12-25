@@ -1,0 +1,44 @@
+export const presets = ['Auto', 'Performance', 'Balanced', 'High'] as const;
+export type Preset = typeof presets[number];
+const key = 'pavilion.graphics';
+function read(): Preset {
+  try {
+    const saved = localStorage.getItem(key);
+    return presets.find(value => value === saved) ?? 'Auto';
+  } catch { return 'Auto'; }
+}
+export let quality = read();
+export function chooseQuality(value: Preset) {
+  quality = value;
+  try { localStorage.setItem(key, value); } catch { /* Session only */ }
+}
+
+// Hysteresis keeps render targets from reallocating on every short frame spike.
+export class Resolution {
+  private samples = 0;
+  private total = 0;
+  private fast = 0;
+  private cap: number;
+  constructor(private compact: boolean) { this.cap = compact ? 1 : 1.25; }
+  sample(ms: number) {
+    if (ms <= 0 || ms > 250 || quality !== 'Auto') return;
+    this.samples++;
+    this.total += ms;
+    if (this.total < 1200) return;
+    const average = this.total / this.samples;
+    this.fast = average < 19 ? this.fast + 1 : 0;
+    if (average > (this.compact ? 36 : 26)) this.cap = Math.max(0.7, this.cap - 0.15);
+    if (this.fast >= 3) {
+      this.cap = Math.min(this.compact ? 1.25 : 1.5, this.cap + 0.1);
+      this.fast = 0;
+    }
+    this.total = this.samples = 0;
+  }
+  ratio(dpr: number, moving: boolean) {
+    const fixed = { High: 1.5, Performance: 0.8, Balanced: 1.1 };
+    const limit = quality === 'Auto'
+      ? this.cap + (moving ? 0 : 0.15)
+      : fixed[quality];
+    return Math.min(dpr, limit, 1.5);
+  }
+}

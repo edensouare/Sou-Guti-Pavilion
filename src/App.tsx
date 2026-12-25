@@ -5,7 +5,6 @@ import type { MuseumViewportHandle } from './components/MuseumViewport';
 import { MuseumHUD } from './components/MuseumHUD';
 import { LandingPage } from './components/LandingPage';
 import { GuidedTourOverlay } from './components/GuidedTourOverlay';
-import { RotundaBackdrop } from './components/RotundaBackdrop';
 import { assetUrl } from './utils/assets';
 import {
   ArtifactVariant,
@@ -253,7 +252,7 @@ export default function App() {
       const localPatches: Record<string, SavedExhibitPatch> = {};
       for (const ex of exhibits) {
         const initial = INITIAL_EXHIBITS.find((i) => i.id === ex.id);
-        if (ex.customImageUrl) {
+        if (ex.customImageUrl && ex.customImageUrl !== initial?.customImageUrl) {
           vp.updateArtworkImage(ex.id, ex.customImageUrl).catch(() => {});
         }
         if (
@@ -278,6 +277,7 @@ export default function App() {
       if (cancelled) return;
 
       // Sync persisted metadata with server
+      if (location.hostname.endsWith('.github.io')) return;
       try {
         if (Object.keys(localPatches).length > 0) {
           const syncRes = await fetch('/api/exhibits/sync', {
@@ -581,19 +581,30 @@ export default function App() {
     [resolveTargetScreenId]
   );
 
-  const firstRotundaExhibitIndex = exhibits.findIndex(
-    (exhibit) => exhibit.roomId === 'rotunda'
-  );
-  const showCathedralLoadingBackdrop =
-    appMode === 'guided_walkthrough' &&
-    guidedIndex === firstRotundaExhibitIndex &&
-    !viewportReady;
+  const [entryTime, setEntryTime] = useState(0);
+  const [mounted, setMounted] = useState(false);
+  const [stage, setStage] = useState('Opening the pavilion…');
+  const visiting = appMode !== 'landing';
+  useEffect(() => {
+    if (!visiting) {
+      setMounted(false);
+      setStage('Opening the pavilion…');
+      return;
+    }
+    // Give the browser a paint before constructing the synchronous scene.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setMounted(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visiting]);
 
   return (
     <main className="relative w-full h-dvh overflow-hidden bg-stone-950">
       {appMode === 'landing' ? (
         <LandingPage
           onSelectMode={(mode) => {
+            setEntryTime(performance.now());
+            pendingRoomFocus.current = null;
             if (mode === 'guided_walkthrough') {
               tourPreviousNavigationMode.current = navigationMode;
               setNavigationMode('orbit');
@@ -608,6 +619,7 @@ export default function App() {
             setAppMode(mode);
           }}
           onSelectRoomAndGuide={(roomId) => {
+            setEntryTime(performance.now());
             pendingRoomFocus.current = roomId;
             setActiveRoom(roomId);
             setNavigationMode('walk');
@@ -616,22 +628,25 @@ export default function App() {
         />
       ) : (
         <>
-          {showCathedralLoadingBackdrop && (
-            <img
-              src={assetUrl('/assets/rotunda/cathedral-loading.png')}
-              alt=""
-              aria-hidden="true"
-              fetchPriority="high"
-              loading="eager"
-              decoding="async"
-              className="pointer-events-none fixed inset-0 z-10 h-full w-full object-cover object-center"
-            />
+          {!viewportReady && (
+            <div role="status" aria-live="polite"
+              className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-stone-950 bg-cover bg-center text-amber-100"
+              style={{ backgroundImage: `linear-gradient(#100d09aa,#100d09ee),url("${assetUrl('/assets/rotunda/cathedral-loading.png')}")` }}>
+              <div aria-hidden="true" className="h-9 w-9 rounded-full border-2 border-amber-100/25 border-t-amber-100 motion-safe:animate-spin" />
+              <p className="font-display text-3xl">Souare-Gutierrez Pavilion</p>
+              <p className="text-xs tracking-wide">{stage}</p>
+              <button className="px-4 py-2 text-xs underline" onClick={() => setAppMode('landing')}>Back home</button>
+            </div>
           )}
-          <Suspense fallback={<RotundaBackdrop />}>
+          {mounted && <Suspense fallback={null}>
             <MuseumViewport
               ref={viewportRef}
               touchKeys={touchKeys}
               onReady={handleViewportReady}
+              onStage={setStage}
+              entryTime={entryTime}
+              startRoom={pendingRoomFocus.current ?? undefined}
+              upcoming={appMode === 'guided_walkthrough' ? exhibits[guidedIndex + 1] : undefined}
               navigationMode={navigationMode}
               balancedGlass={balancedGlass}
               lightingPreset={lightingPreset}
@@ -642,7 +657,7 @@ export default function App() {
               onHoverHeadphone={setHoveredHeadphoneExhibitId}
               onMediaStateChange={setMediaPlayerState}
             />
-          </Suspense>
+          </Suspense>}
 
           <MuseumHUD
             touchKeys={touchKeys}
