@@ -19,7 +19,9 @@ export class Resolution {
   private total = 0;
   private fast = 0;
   private cap: number;
-  constructor(private compact: boolean) { this.cap = compact ? 1 : 1.25; }
+  constructor(private compact: boolean, private mobile = false) {
+    this.cap = mobile ? 1.35 : compact ? 1 : 1.25;
+  }
   sample(ms: number) {
     if (ms <= 0 || ms > 250 || quality !== 'Auto') return;
     this.samples++;
@@ -27,9 +29,9 @@ export class Resolution {
     if (this.total < 1200) return;
     const average = this.total / this.samples;
     this.fast = average < 19 ? this.fast + 1 : 0;
-    if (average > (this.compact ? 36 : 26)) this.cap = Math.max(0.7, this.cap - 0.15);
+    if (average > (this.compact ? 36 : 26)) this.cap = Math.max(this.mobile ? 1.1 : 0.7, this.cap - 0.15);
     if (this.fast >= 3) {
-      this.cap = Math.min(this.compact ? 1.25 : 1.5, this.cap + 0.1);
+      this.cap = Math.min(this.mobile ? 1.6 : this.compact ? 1.25 : 1.5, this.cap + 0.1);
       this.fast = 0;
     }
     this.total = this.samples = 0;
@@ -40,6 +42,14 @@ export class Resolution {
     if (quality === 'Performance') {
       const budget = area > 0 ? Math.max(1, Math.sqrt(1150000 / area)) : 1.5;
       return Math.min(dpr, moving ? 1 : this.compact ? 1.5 : 1.25, budget);
+    }
+    if (this.mobile) {
+      // Restore inspection detail independently of slow frames during navigation.
+      const scale = quality === 'High' ? 2.5 : quality === 'Balanced' ? 1.65
+        : moving ? this.cap : 2;
+      const pixels = quality === 'High' ? 2400000 : moving && quality === 'Auto' ? 1000000 : 1600000;
+      const ceiling = area > 0 ? Math.max(1, Math.sqrt(pixels / area)) : scale;
+      return Math.min(dpr, scale, ceiling);
     }
     const fixed = { High: 1.5, Balanced: 1.1 };
     const limit = quality === 'Auto'

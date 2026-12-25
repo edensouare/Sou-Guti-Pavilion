@@ -395,19 +395,20 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       const started = entryTime;
       onStage('Preparing the galleries…');
       const isSoftwareGl = detectSoftwareGl();
-      const compact = mobileLayout.matches || isSoftwareGl;
-      const resolution = new Resolution(compact);
+      const mobile = mobileLayout.matches;
+      const compact = mobile || isSoftwareGl;
+      const resolution = new Resolution(compact, mobile);
       const portals = new PortalView();
 
       const renderer = new THREE.WebGLRenderer({
-        antialias: !compact && quality !== 'Performance',
+        antialias: (mobile || !compact) && quality !== 'Performance',
         powerPreference: 'high-performance',
       });
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.08;
       renderer.setPixelRatio(
-        resolution.ratio(window.devicePixelRatio, true)
+        resolution.ratio(window.devicePixelRatio, true, container.clientWidth * container.clientHeight)
       );
       renderer.setSize(container.clientWidth, container.clientHeight);
       renderer.shadowMap.enabled = !limits.noShadows && !isSoftwareGl && quality !== 'Performance' && (!compact || quality === 'High');
@@ -460,7 +461,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
       };
       controls.addEventListener('start', handleControlStart);
 
-      const world = buildMuseumWorld(renderer, isSoftwareGl, compact);
+      const world = buildMuseumWorld(renderer, isSoftwareGl, compact, mobile);
       world.setBalancedGlass(balancedGlass);
       world.setLightingPreset(lightingPreset);
       const nearestWall = wallIndex(world.occluders);
@@ -692,6 +693,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         const h = Math.max(1, container.clientHeight);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
+        if (mobile) renderer.setPixelRatio(resolution.ratio(window.devicePixelRatio, scaledForMotion, w * h));
         renderer.setSize(w, h);
       };
       window.addEventListener('resize', onResize);
@@ -909,7 +911,7 @@ export const MuseumViewport = forwardRef<MuseumViewportHandle, MuseumViewportPro
         }
         const inMotion = moving || changed;
         if (now - lastScale > 1100 || lastQuality !== quality ||
-            (quality === 'Performance' && scaledForMotion !== inMotion)) {
+            ((quality === 'Performance' || (mobile && quality === 'Auto')) && scaledForMotion !== inMotion)) {
           scaledForMotion = inMotion;
           lastScale = now;
           lastQuality = quality;

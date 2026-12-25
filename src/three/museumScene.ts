@@ -1,3 +1,4 @@
+import { quality } from '../utils/graphics';
 import { galleryGPU } from './galleryGPU';
 import { clearModelCache } from './models';
 import { batchStaticParts } from './staticBatches';
@@ -130,7 +131,8 @@ export function groundHeightAt(x: number, z: number): number {
 export function buildMuseumWorld(
   renderer: THREE.WebGLRenderer,
   isSoftwareGl: boolean,
-  compact = false
+  compact = false,
+  mobile = false
 ): MuseumWorld {
   const scene = new THREE.Scene();
   const pendingModels = new Set<{ x: number; z: number; load: () => void }>();
@@ -183,7 +185,7 @@ export function buildMuseumWorld(
   scene.environmentIntensity = 0.55;
   pmremGenerator.dispose();
 
-  const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), compact ? 2 : 8);
+  const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : compact ? 2 : 8);
   const textureLoader = new THREE.TextureLoader();
   function surface(name: string, repeatX: number, repeatY: number, color = true) {
     const texture = textureLoader.load(assetUrl(`/assets/surfaces/${name}.webp`));
@@ -201,7 +203,8 @@ export function buildMuseumWorld(
   const contactShadowTex = createContactShadowTexture();
   const gpu = galleryGPU(renderer, compact);
   const assets: SharedModelAssets = {
-    gallery: gpu.load,
+    // Prefer the sharper WebP previews on mobile outside Performance mode.
+    gallery: path => mobile && quality !== 'Performance' ? Promise.resolve(null) : gpu.load(path),
     contactShadowTex,
     maxAnisotropy,
     isSoftwareGl,
