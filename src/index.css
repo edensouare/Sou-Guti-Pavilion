@@ -69,7 +69,7 @@
 }
 .walk-pad { display: none; }
 
-@media (max-width: 768px) and (any-pointer: coarse) {
+@media (any-pointer: coarse) {
   .walk-pad {
     position: absolute;
     bottom: var(--edge-bottom);
@@ -202,7 +202,7 @@
     translate: none;
     margin: 0;
   }
-  .pavilion-tour > aside > div:nth-child(2) { display: none; }
+
   .pavilion-tour > aside button { min-height: 44px; }
 }
 @media (max-width: 767px) and (orientation: portrait) {
@@ -330,9 +330,14 @@
   }
 }
 
-@media (orientation: landscape) and (pointer: coarse) {
+@media (orientation: landscape) and (any-pointer: coarse) {
+  .pavilion-landing main {
+    --guide-width: clamp(142px, 24vw, 230px);
+  }
   .pavilion-landing main > section {
     display: grid;
+    padding: clamp(7px, 1.3vw, 14px);
+    grid-template-rows: auto auto auto;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "feature label"
@@ -342,14 +347,14 @@
     align-content: start;
     top: calc(var(--edge-top) + 54px);
     left: var(--edge-left);
-    width: min(72vw, calc(100vw - var(--edge-left) - var(--edge-right) - 150px));
+    width: min(850px, calc(100% - var(--edge-left) - var(--edge-right) - var(--guide-width) - 12px));
     max-height: calc(100dvh - var(--edge-top) - var(--edge-bottom) - 58px);
     --tw-translate-x: 0px;
     --tw-translate-y: 0px;
     translate: none;
     transform: none;
   }
-  /* The guide and her speech occupy separate rows, including on short phones. */
+  /* The guide and speech bubble occupy separate rows, including on short phones. */
   .pavilion-landing main > .landing-guide {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -358,15 +363,16 @@
     justify-items: center;
     justify-content: stretch;
     top: calc(var(--edge-top) + 54px);
-    bottom: var(--edge-bottom);
+    bottom: 0;
     right: var(--edge-right);
-    width: min(25vw, 235px);
+    width: var(--guide-width);
     height: auto;
   }
   .landing-guide .guide-speech {
     position: static;
+    margin: 0;
     width: fit-content;
-    max-width: min(100%, 182px);
+    max-width: min(100%, 172px);
     max-height: min(40dvh, 10rem);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -388,22 +394,50 @@
   }
   .guide-speech button { min-width: 32px; min-height: 28px; }
   .guide-portrait {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
     min-height: 0;
-    width: 100%;
-    max-height: 320px;
+    max-height: 380px;
     align-self: end;
   }
   .guide-portrait img {
-    position: static;
-    min-height: 0;
-    object-fit: cover;
-    object-position: 55% top;
+    object-fit: contain;
+    object-position: center bottom;
   }
-  .guide-portrait > div { position: static; padding: 2px 4px; text-align: center; }
-  .guide-portrait p { font-size: clamp(14px, 2vw, 20px); }
+  .guide-portrait > div { display: none; }
 
+  .pavilion-tour > .tour-guide {
+    top: calc(var(--edge-top) + 58px);
+    bottom: 0;
+    right: var(--edge-right);
+    width: clamp(182px, 27vw, 250px);
+    align-items: center;
+    justify-content: end;
+  }
+  .pavilion-tour > .tour-guide > .tour-speech:first-child {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 7px 9px;
+    max-height: 58%;
+    overflow: hidden;
+  }
+  .tour-speech p {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    line-height: 1.35;
+  }
+  .tour-speech > div { flex: none; margin-top: 4px; padding-top: 3px; gap: 4px; }
+  .tour-speech button { min-height: 44px; padding: 4px 6px; }
+  .tour-guide .tour-portrait {
+    display: block;
+    height: min(40%, 240px);
+    width: 100%;
+    pointer-events: none;
+  }
+
+  .entry-modes > button { height: clamp(68px, 22dvh, 96px); }
+  .entry-modes button > div:last-child { padding: 5px; }
+  .entry-modes button span { overflow-wrap: anywhere; line-height: 1.2; }
+  .entry-modes button img.object-contain { height: 100%; }
   .featured-work {
     grid-area: feature;
     display: grid;
@@ -432,7 +466,7 @@
   .featured-caption p { font-size: clamp(10px, 1.3vw, 12px); line-height: 1.35; }
   .featured-choices { grid-area: thumbs; margin: 0; min-width: 0; }
   .mode-label { grid-area: label; margin: 0; align-self: end; }
-  .entry-modes { grid-area: modes; align-self: center; }
+  .entry-modes { min-width: 0; gap: 4px; grid-area: modes; align-self: center; }
   .gallery-shortcuts { grid-area: galleries; min-width: 0; margin: 0; }
   .pavilion-landing main > section button { min-height: 44px; }
 
@@ -471,8 +505,3 @@
   .exhibit-inspector .inspector-content { flex: 0 1 auto; min-height: 0; padding: 10px 13px; }
   .inspector-content h2 { font-size: clamp(17px, 2.25vw, 24px); line-height: 1.15; }
 }
-
-
-
-
-
