@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 export function writeServiceWorker(output, templatePath) {
   const entries = ['index.html', 'manifest.webmanifest', 'assets/rotunda/landing-background.png', 'assets/rotunda/cathedral-loading.png'];
   for (const name of readdirSync(new URL('assets/', output), { withFileTypes: true })) {
-    if (name.isFile() && /\.(?:js|css|png|wasm)$/.test(name.name)) entries.push('assets/' + name.name);
+    if (name.isFile() && /\.(?:js|css|png|wasm|webp)$/.test(name.name)) entries.push('assets/' + name.name);
   }
   for (const folder of ['icons', 'assets/gallery', 'assets/surfaces', 'assets/screen-posters']) {
     for (const name of readdirSync(new URL(folder + '/', output))) entries.push([folder, name].join('/'));

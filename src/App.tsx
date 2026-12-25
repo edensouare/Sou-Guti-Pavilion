@@ -1,3 +1,4 @@
+import { ControlsGuide } from './components/ControlsGuide';
 import { mobileLayout } from './utils/mobileOrientation';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { WalkInput } from './components/WalkPad';
@@ -150,17 +151,16 @@ export default function App() {
   const [hoveredHeadphoneExhibitId, setHoveredHeadphoneExhibitId] = useState<
     string | null
   >(null);
-  const [hudCollapsed, setHudCollapsed] = useState(() =>
-    mobileLayout.matches
-  );
-  useEffect(() => {
-    const resetControls = () => setHudCollapsed(mobileLayout.matches);
-    mobileLayout.addEventListener('change', resetControls);
-    return () => mobileLayout.removeEventListener('change', resetControls);
-  }, []);
   const [appMode, setAppMode] = useState<
     'landing' | 'free_roam' | 'guided_walkthrough' | 'artifact_catalog'
   >('landing');
+  const [hudCollapsed, setHudCollapsed] = useState(true);
+  useEffect(() => {
+    const resetControls = () => setHudCollapsed(appMode !== 'guided_walkthrough' || mobileLayout.matches);
+    resetControls();
+    mobileLayout.addEventListener('change', resetControls);
+    return () => mobileLayout.removeEventListener('change', resetControls);
+  }, [appMode]);
   const [guidedIndex, setGuidedIndex] = useState(0);
   const [mediaUploading, setMediaUploading] = useState(false);
   const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
@@ -717,6 +717,9 @@ export default function App() {
             />
           )}
         </>
+      )}
+      {viewportReady && (appMode === 'free_roam' || appMode === 'guided_walkthrough') && (
+        <ControlsGuide key={appMode} mode={appMode} />
       )}
     </main>
   );
